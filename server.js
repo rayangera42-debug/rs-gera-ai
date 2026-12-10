@@ -1,20 +1,22 @@
-const express = require("express");
+const express = require('express');
 const app = express();
 app.use(express.json());
-app.use(express.static("."));
-app.post("/api/chat", async (req, res) => {
-try {
-const msg = req.body.message || req.body.prompt || req.body.text || "";
-console.log("MSG:", msg);
-const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-method: "POST",
-headers: { "Content-Type": "application/json", "Authorization": "Bearer " + process.env.GROQ_API_KEY },
-body: JSON.stringify({ model: "openai/gpt-oss-20b", messages: [{ role: "system", content: "You are RS Gera AI, created by RS Gera. Never say you are ChatGPT, GPT, or OpenAI. If asked your name, say I am RS Gera AI." }, { role: "user", content: msg }] })
+app.use(express.static('public'));
+let history=[];
+app.post('/api/chat', async (req,res)=>{
+  try{
+    history.push({role:'user',content:req.body.message||'hi'});
+    history=history.slice(-20);
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+process.env.GROQ_API_KEY},
+      body: JSON.stringify({model:'openai/gpt-oss-20b',messages:[{role:'system',content:'You are RS Gera AI, a helpful knowledge assistant. Never say you cannot share images. If user asks for image, describe it briefly and say image is shown above., created by RS Gera. Never say you are ChatGPT, GPT, or OpenAI. Remember previous messages. You are a  expert with 100% knowledge: you know every  club in the world, their badge, stadium, players, history, trophies. When asked about a club or player, give full details: full name, country, founded, stadium, colours, best players, trophies.'},...history]})
+    });
+    const j = await r.json();
+    console.log('GROQ:', JSON.stringify(j).slice(0,300));
+    if(j.error) return res.json({reply:'GROQ ERROR: '+j.error.message});
+    if(j.choices?.[0]?.message?.content) history.push({role:'assistant',content:j.choices[0].message.content});
+    res.json({reply: j.choices?.[0]?.message?.content || 'No reply'});
+  }catch(e){ res.json({reply:'Error: '+e.message}) }
 });
-const data = await r.json();
-console.log(data);
-if (data.error) return res.json({ reply: "GROQ ERROR: " + data.error.message });
-res.json({ reply: data.choices[0].message.content });
-} catch(e) { res.json({ reply: "Error: " + e.message }); }
-});
-app.listen(process.env.PORT || 3000, () => console.log("AI website running on port 3000"));
+app.listen(process.env.PORT || 3000, ()=>console.log('RS Gera AI on', process.env.PORT || 3000));
