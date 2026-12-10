@@ -51,7 +51,7 @@ async function send(){
     window.rsGeraHistory.push({role:'user', content:t});
 
     try {
-        const response = await fetch('/api/chat', {
+        const response = await fetch('https://rs-gera-ai.onrender.com/api/chat', {
             method:'POST',
             headers:{'Content-Type':'application/json'},
             body:JSON.stringify({
