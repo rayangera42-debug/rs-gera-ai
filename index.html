@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#0a1128;color:white;font-family:sans-serif;margin:0;padding:10px}h1{text-align:center} #chat{height:55vh;overflow-y:auto} .msg{background:#1e2a4a;padding:12px;border-radius:15px;margin:8px 0;max-width:85%} .user{margin-left:auto;background:#007bff} img{max-width:100%;border-radius:10px} #row{display:flex;gap:8px} input{flex:1;padding:12px;border-radius:20px;border:2px solid #00d4ff;background:#1e2a4a;color:white} button{padding:12px 20px;border-radius:20px;background:#007bff;color:white;border:none}</style></head><body><h1>RS GERA AI</h1><p style="text-align:center;color:#00d4ff">SUPER SMART - REAL AI - PHOTO EDITOR</p><div id="chat"></div><div id="row"><input id="q" placeholder="Type here..."><button onclick="send()">Send</button></div><script>
+const chat=document.getElementById('chat'),q=document.getElementById('q');
+function add(t,who){const d=document.createElement('div');d.className='msg '+(who==='user'?'user':'');if(t.startsWith('IMG:')){const im=document.createElement('img');im.src=t.slice(4);d.appendChild(im)}else d.textContent=t;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
+add('Hello! I am RS Gera AI. Ask me anything.','bot');
+async function send(){let text=q.value.trim();if(!text)return;add(text,'user');q.value='';
+if(/pic|picture|image|draw|photo/i.test(text)){
+let prompt=text.replace(/a pic of|pic of|picture of|image of|draw|photo of/gi,'').trim();
+if(/real/i.test(text)){try{const r=await fetch('https://api.openverse.org/v1/images/?q='+encodeURIComponent(prompt)+'&page_size=3');const j=await r.json();if(j.results&&j.results.length){j.results.slice(0,3).forEach(x=>add('IMG:'+x.url,'bot'));return}}catch(e){}}
+if(/real/i.test(text))prompt+=', photorealistic, real photo, ultra realistic, detailed';
+if(/cartoon/i.test(text))prompt+=', cartoon style, colorful cartoon, detailed';
+if(/super ?hero/i.test(text))prompt+=', superhero, comic style, dynamic pose, detailed';
+if(/animation|anime/i.test(text))prompt+=', animation style, anime, detailed';
+let url='https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?model=turbo&width=512&height=512&nologo=true&seed='+Math.floor(Math.random()*100000);
+add('IMG:'+url,'bot');return}
+try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});const j=await r.json();add(j.reply||'No reply','bot')}catch(e){add('Server error, restart server','bot')}}
+q.addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+</script></body></html>
