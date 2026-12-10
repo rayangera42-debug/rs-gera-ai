@@ -1,17 +1,80 @@
-<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#0a1128;color:white;font-family:sans-serif;margin:0;padding:10px}h1{text-align:center} #chat{height:55vh;overflow-y:auto} .msg{background:#1e2a4a;padding:12px;border-radius:15px;margin:8px 0;max-width:85%} .user{margin-left:auto;background:#007bff} img{max-width:100%;border-radius:10px} #row{display:flex;gap:8px} input{flex:1;padding:12px;border-radius:20px;border:2px solid #00d4ff;background:#1e2a4a;color:white} button{padding:12px 20px;border-radius:20px;background:#007bff;color:white;border:none}</style></head><body><h1>RS GERA AI</h1><p style="text-align:center;color:#00d4ff">SUPER SMART - REAL AI - PHOTO EDITOR</p><div id="chat"></div><div id="row"><input id="q" placeholder="Type here..."><button onclick="send()">Send</button></div><script>
-const chat=document.getElementById('chat'),q=document.getElementById('q');
-function add(t,who){const d=document.createElement('div');d.className='msg '+(who==='user'?'user':'');if(t.startsWith('IMG:')){const im=document.createElement('img');im.src=t.slice(4);d.appendChild(im)}else d.textContent=t;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
-add('Hello! I am RS Gera AI. Ask me anything.','bot');
-async function send(){let text=q.value.trim();if(!text)return;add(text,'user');q.value='';
-if(/pic|picture|image|draw|photo/i.test(text)){
-let prompt=text.replace(/a pic of|pic of|picture of|image of|draw|photo of/gi,'').trim();
-if(/real/i.test(text)){try{const r=await fetch('https://api.openverse.org/v1/images/?q='+encodeURIComponent(prompt)+'&page_size=3');const j=await r.json();if(j.results&&j.results.length){j.results.slice(0,3).forEach(x=>add('IMG:'+x.url,'bot'));return}}catch(e){}}
-if(/real/i.test(text))prompt+=', photorealistic, real photo, ultra realistic, detailed';
-if(/cartoon/i.test(text))prompt+=', cartoon style, colorful cartoon, detailed';
-if(/super ?hero/i.test(text))prompt+=', superhero, comic style, dynamic pose, detailed';
-if(/animation|anime/i.test(text))prompt+=', animation style, anime, detailed';
-let url='https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?model=turbo&width=512&height=512&nologo=true&seed='+Math.floor(Math.random()*100000);
-add('IMG:'+url,'bot');return}
-try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text})});const j=await r.json();add(j.reply||'No reply','bot')}catch(e){add('Server error, restart server','bot')}}
-q.addEventListener('keydown',e=>{if(e.key==='Enter')send()});
-</script></body></html>
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS GERA AI</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0f1e;color:#fff;font-family:Arial,sans-serif;height:100vh;display:flex;flex-direction:column}
+.top{background:linear-gradient(90deg,#000428,#004e92);padding:14px 12px;display:flex;gap:12px;align-items:center}
+.circle{width:62px;height:62px;border-radius:50%;background:#e5e7eb;color:#888;display:flex;align-items:center;justify-content:center;font-size:11px;border:3px solid #22d3ee;flex-shrink:0}
+.top h1{font-size:26px;letter-spacing:1px}
+.top h1 span{font-family:serif}
+.top p{color:#22d3ee;font-size:12px;font-weight:bold;margin-top:2px}
+.top small{font-size:14px;font-weight:bold}
+.tabs{display:flex;gap:10px;padding:12px}
+.tabs button{flex:1;padding:13px;border-radius:999px;border:0;font-weight:bold;font-size:16px;cursor:pointer}
+#chatBtn{background:#0284ff;color:#fff}
+#photoBtn{background:#1e293b;color:#fff}
+.hint{font-size:12px;color:#94a3b8;padding:0 10px 10px;white-space:nowrap;overflow:hidden}
+#chat{flex:1;overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:12px}
+.bubble{max-width:85%;padding:12px 14px;border-radius:16px;font-size:17px;line-height:1.4;border:1px solid #334155}
+.ai{background:#111827;align-self:flex-start}
+.me{background:#0284ff;align-self:flex-end;border:0}
+.bubble img{width:100%;border-radius:12px;margin-top:8px;display:block}
+.bottom{display:flex;gap:8px;padding:10px;background:#0a0f1e}
+.bottom input{flex:1;padding:13px 16px;border-radius:999px;border:2px solid #0284ff;background:#000;color:#fff;outline:none;font-size:16px}
+.bottom button{padding:13px 20px;border-radius:999px;border:0;background:#0284ff;color:#fff;font-weight:bold;font-size:16px}
+</style>
+</head>
+<body>
+<div class="top"><div class="circle">RS</div><div><h1><span>RS</span> RS GERA AI</h1><p>SUPER SMART - REAL AI - PHOTO EDITOR</p><small>Tap circle to put YOUR picture</small></div></div>
+<div class="tabs"><button id="chatBtn" onclick="showChat()">Chat</button><button id="photoBtn" onclick="showPhoto()">Photo Editor</button></div>
+<div class="hint">Slide RIGHT to reply | HOLD message for Like / Copy / Forward / Delete</div>
+<div id="chat"></div>
+<div class="bottom"><input id="inp" placeholder="Ask anything..."><button onclick="send()">Send</button></div>
+<script>
+let chat=document.getElementById('chat');let inp=document.getElementById('inp');let mode='chat';
+function add(t,who,img){let d=document.createElement('div');d.className='bubble '+(who==='me'?'me':'ai');d.innerHTML=t+(img?'<br><img src="'+img+'">':'');chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
+add("Hello! I am . Ask me anything.",'ai');
+function showChat(){mode='chat';document.getElementById('chatBtn').style.background='#0284ff';document.getElementById('photoBtn').style.background='#1e293b';inp.placeholder='Ask anything...'}
+function showPhoto(){mode='photo';document.getElementById('photoBtn').style.background='#0284ff';document.getElementById('chatBtn').style.background='#1e293b';inp.placeholder='Describe a pic...';add("Photo Editor on! Tell me what pic you want.",'ai')}
+async function send(){
+    let t = inp.value.trim();
+    if(!t) return;
+
+    add(t, 'me');
+    inp.value = '';
+
+    if(!window.rsGeraHistory) window.rsGeraHistory = [];
+    window.rsGeraHistory.push({role:'user', content:t});
+
+    try {
+        const response = await fetch('/api/chat', {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+                messages:window.rsGeraHistory.slice(-12)
+            })
+        });
+
+        const data = await response.json();
+
+        if(!response.ok || data.error){
+            throw new Error(data.error || 'AI request failed');
+        }
+
+        const reply = data.reply || 'I could not generate a reply.';
+        window.rsGeraHistory.push({role:'assistant', content:reply});
+        add(reply, 'ai');
+
+    } catch(error) {
+        add('RS Gera AI error: ' + error.message, 'ai');
+        console.error(error);
+    }
+}
+inp.addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+</script>
+</body>
+</html>
