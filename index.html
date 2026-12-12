@@ -1,80 +1,210 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>𝕽𝕾 𝕲𝖊𝖗𝖆 AI</title>
+<title>RS GERA AI</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#0a0f1e;color:#fff;font-family:Arial,sans-serif;height:100vh;display:flex;flex-direction:column}
-.top{background:linear-gradient(90deg,#000428,#004e92);padding:14px 12px;display:flex;gap:12px;align-items:center}
-.circle{width:62px;height:62px;border-radius:50%;background:#e5e7eb;color:#888;display:flex;align-items:center;justify-content:center;font-size:11px;border:3px solid #22d3ee;flex-shrink:0}
-.top h1{font-size:26px;letter-spacing:1px}
-.top h1 span{font-family:serif}
-.top p{color:#22d3ee;font-size:12px;font-weight:bold;margin-top:2px}
-.top small{font-size:14px;font-weight:bold}
-.tabs{display:flex;gap:10px;padding:12px}
-.tabs button{flex:1;padding:13px;border-radius:999px;border:0;font-weight:bold;font-size:16px;cursor:pointer}
-#chatBtn{background:#0284ff;color:#fff}
-#photoBtn{background:#1e293b;color:#fff}
-.hint{font-size:12px;color:#94a3b8;padding:0 10px 10px;white-space:nowrap;overflow:hidden}
-#chat{flex:1;overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:12px}
-.bubble{max-width:85%;padding:12px 14px;border-radius:16px;font-size:17px;line-height:1.4;border:1px solid #334155}
-.ai{background:#111827;align-self:flex-start}
-.me{background:#0284ff;align-self:flex-end;border:0}
-.bubble img{width:100%;border-radius:12px;margin-top:8px;display:block}
-.bottom{display:flex;gap:8px;padding:10px;background:#0a0f1e}
-.bottom input{flex:1;padding:13px 16px;border-radius:999px;border:2px solid #0284ff;background:#000;color:#fff;outline:none;font-size:16px}
-.bottom button{padding:13px 20px;border-radius:999px;border:0;background:#0284ff;color:#fff;font-weight:bold;font-size:16px}
+body{background:#080d1b;color:white;font-family:Arial,sans-serif;min-height:100vh}
+header{background:linear-gradient(120deg,#000428,#004e92);padding:18px;text-align:center}
+header h1{font-size:27px}
+header p{color:#22d3ee;font-size:12px;margin-top:7px}
+nav{display:flex;gap:7px;padding:12px;flex-wrap:wrap}
+nav button,button{border:0;border-radius:12px;padding:12px;font-weight:bold;cursor:pointer}
+nav button{flex:1;background:#1e293b;color:white}
+nav button.active{background:#0284ff}
+main{padding:12px;max-width:800px;margin:auto}
+.panel{display:none}
+.panel.active{display:block}
+h2{margin:10px 0 15px}
+input,textarea,select{width:100%;padding:14px;margin:7px 0 12px;background:#111827;border:1px solid #334155;border-radius:10px;color:white;font-size:16px}
+textarea{min-height:100px;resize:vertical}
+.action{background:#0284ff;color:white;width:100%;font-size:16px}
+.result{margin-top:15px;padding:12px;background:#111827;border-radius:12px;overflow-wrap:anywhere}
+.result img,.result video{width:100%;border-radius:10px;margin-top:10px}
+.status{color:#22d3ee;margin:10px 0;white-space:pre-wrap}
+#messages{height:45vh;overflow-y:auto;background:#111827;border-radius:12px;padding:12px;margin-bottom:10px}
+.message{padding:11px;margin:8px 0;border-radius:12px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{background:#0284ff;margin-left:auto}
+.assistant{background:#263449}
+.row{display:flex;gap:8px}
+.row input{flex:1;min-width:0}
+.row button{background:#0284ff;color:white}
+footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 </style>
 </head>
 <body>
-<div class="top"><div class="circle">RS</div><div><h1>𝕽𝕾 𝕲𝖊𝖗𝖆 AI</h1><p>SUPER SMART - REAL AI - PHOTO EDITOR</p><small>Tap circle to put YOUR picture</small></div></div>
-<div class="tabs"><button id="chatBtn" onclick="showChat()">Chat</button><button id="photoBtn" onclick="showPhoto()">Photo Editor</button></div>
-<div class="hint">Slide RIGHT to reply | HOLD message for Like / Copy / Forward / Delete</div>
-<div id="chat"></div>
-<div class="bottom"><input id="inp" placeholder="Ask anything..."><button onclick="send()">Send</button></div>
-<script>
-let chat=document.getElementById('chat');let inp=document.getElementById('inp');let mode='chat';
-function add(t,who,img){let d=document.createElement('div');d.className='bubble '+(who==='me'?'me':'ai');d.innerHTML=t+(img?'<br><img src="'+img+'">':'');chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
-add("Hello! I am . Ask me anything.",'ai');
-function showChat(){mode='chat';document.getElementById('chatBtn').style.background='#0284ff';document.getElementById('photoBtn').style.background='#1e293b';inp.placeholder='Ask anything...'}
-function showPhoto(){mode='photo';document.getElementById('photoBtn').style.background='#0284ff';document.getElementById('chatBtn').style.background='#1e293b';inp.placeholder='Describe a pic...';add("Photo Editor on! Tell me what pic you want.",'ai')}
-async function send(){
-    let t = inp.value.trim();
-    if(!t) return;
+<header>
+<h1>𝕽𝕾 𝕲𝖊𝖗𝖆 AI</h1>
+<p>SUPER SMART • REAL AI • IMAGE & VIDEO CREATOR</p>
+</header>
+<nav>
+<button class="active" onclick="showPanel('chat',this)">Chat</button>
+<button onclick="showPanel('image',this)">Images</button>
+<button onclick="showPanel('video',this)">Videos</button>
+</nav>
+<main>
+<section id="chat" class="panel active">
+<h2>Chat with RS GERA AI</h2>
+<div id="messages"></div>
+<div class="row">
+<input id="chatInput" placeholder="Ask me anything...">
+<button onclick="sendChat()">Send</button>
+</div>
+</section>
+<section id="image" class="panel">
+<h2>AI Image Generator</h2>
+<textarea id="imagePrompt" placeholder="Describe the image you want..."></textarea>
+<label>Image style</label>
+<select id="imageStyle">
+<option value="photorealistic">Realistic photography</option>
+<option value="cartoon">Cartoon</option>
+<option value="anime">Anime</option>
+<option value="cinematic">Cinematic</option>
+</select>
+<label>Resolution</label>
+<select id="imageSize">
+<option value="1K">1K</option>
+<option value="2K">2K</option>
+<option value="4K">4K</option>
+</select>
+<button class="action" onclick="generateImage()">Generate Image</button>
+<div id="imageStatus" class="status"></div>
+<div id="imageResult" class="result"></div>
+</section>
+<section id="video" class="panel">
+<h2>AI Video Generator</h2>
+<textarea id="videoPrompt" placeholder="Describe the video you want..."></textarea>
+<label>Video quality</label>
+<select id="videoQuality">
+<option value="480p">480p</option>
+<option value="768p">768p</option>
+<option value="1080p">1080p</option>
+</select>
+<button class="action" onclick="generateVideo()">Generate Video</button>
+<div id="videoStatus" class="status"></div>
+<div id="videoResult" class="result"></div>
+</section>
+</main>
+<footer>RS GERA AI • Your creative AI assistant</footer><script>
+const API_BASE='https://rs-gera-ai.onrender.com';
+let history=[];
 
-    add(t, 'me');
-    inp.value = '';
-
-    if(!window.rsGeraHistory) window.rsGeraHistory = [];
-    window.rsGeraHistory.push({role:'user', content:t});
-
-    try {
-        const response = await fetch('https://rs-gera-ai.onrender.com/api/chat', {
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({
-                messages:window.rsGeraHistory.slice(-12)
-            })
-        });
-
-        const data = await response.json();
-
-        if(!response.ok || data.error){
-            throw new Error(data.error || 'AI request failed');
-        }
-
-        const reply = data.reply || 'I could not generate a reply.';
-        window.rsGeraHistory.push({role:'assistant', content:reply});
-        add(reply, 'ai');
-
-    } catch(error) {
-        add('RS Gera AI error: ' + error.message, 'ai');
-        console.error(error);
-    }
+function showPanel(id,btn){
+ document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+ document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+ btn.classList.add('active');
 }
-inp.addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+
+function addMessage(text,who){
+ const d=document.createElement('div');
+ d.className='message '+who;
+ d.textContent=text;
+ document.getElementById('messages').appendChild(d);
+ document.getElementById('messages').scrollTop=999999;
+}
+
+async function sendChat(){
+ const input=document.getElementById('chatInput');
+ const text=input.value.trim();
+ if(!text)return;
+ input.value='';
+ addMessage(text,'user');
+ history.push({role:'user',content:text});
+ try{
+  const r=await fetch(API_BASE+'/api/chat',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({messages:history.slice(-12)})
+  });
+  const data=await r.json();
+  if(!r.ok||data.error)throw new Error(data.error||'Chat failed');
+  const reply=data.reply||'No reply received.';
+  history.push({role:'assistant',content:reply});
+  addMessage(reply,'assistant');
+ }catch(e){
+  addMessage('Error: '+e.message,'assistant');
+ }
+}
+
+async function generateImage(){
+ const prompt=document.getElementById('imagePrompt').value.trim();
+ const status=document.getElementById('imageStatus');
+ const result=document.getElementById('imageResult');
+ if(!prompt){status.textContent='Please describe your image first.';return;}
+ status.textContent='Generating your image. Please wait...';
+ result.replaceChildren();
+ try{
+  const r=await fetch(API_BASE+'/api/generate-image',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    prompt:prompt+', '+document.getElementById('imageStyle').value+' style',
+resolution:document.getElementById('imageSize').value   })
+  });
+  const data=await r.json();
+  if(!r.ok||data.error)throw new Error(data.error||'Image generation failed');
+  const images=data.images||[];
+  if(!images.length)throw new Error('No image returned by the AI.');
+  images.forEach(item=>{
+   if(!item.url)return;
+   const img=document.createElement('img');
+   img.src=item.url;
+   img.alt='AI generated image';
+   result.appendChild(img);
+   const link=document.createElement('a');
+   link.href=item.url;
+   link.textContent='Open image';
+   link.target='_blank';
+   link.style.color='#22d3ee';
+   result.appendChild(link);
+  });
+  status.textContent='Image generated!';
+ }catch(e){status.textContent='Error: '+e.message;}
+}
+async function generateVideo(){
+ const prompt=document.getElementById('videoPrompt').value.trim();
+ const status=document.getElementById('videoStatus');
+ const result=document.getElementById('videoResult');
+
+ if(!prompt){
+  status.textContent='Please describe your video first.';
+  return;
+ }
+
+ status.textContent='Generating your video. Please wait...';
+ result.replaceChildren();
+
+ try{
+  const r=await fetch(API_BASE+'/api/generate-video',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    prompt:prompt,
+    resolution:document.getElementById('videoQuality').value.toUpperCase()
+   })
+  });
+
+  const data=await r.json();
+  if(!r.ok||data.error)throw new Error(data.error||'Video generation failed.');
+  if(!data.video||!data.video.url)throw new Error('No video was returned.');
+
+  const video=document.createElement('video');
+  video.src=data.video.url;
+  video.controls=true;
+  video.playsInline=true;
+  result.appendChild(video);
+  status.textContent='Video generated!';
+ }catch(e){
+  status.textContent='Error: '+e.message;
+ }
+}
+document.getElementById('chatInput').addEventListener('keydown',e=>{
+ if(e.key==='Enter')sendChat();
+});
+addMessage('Hello! Welcome to RS GERA AI.','assistant');
 </script>
 </body>
 </html>

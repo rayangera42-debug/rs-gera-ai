@@ -156,6 +156,124 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
+ // =====================================
+ // RS GERA AI - FAL.AI IMAGE & VIDEO
+ // =====================================
+
+async function generateWithFal(model, input) {
+  if (!process.env.FAL_KEY) {
+    throw new Error('FAL_KEY is missing on Render.');
+  }
+
+  const headers = {
+    'Authorization': `Key ${process.env.FAL_KEY}`,
+    'Content-Type': 'application/json'
+  };
+
+  const submit = await fetch(`https://queue.fal.run/${model}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(input)
+  });
+
+  const job = await submit.json();
+
+  if (!submit.ok) {
+    throw new Error(job.detail || job.message || 'fal.ai submission failed');
+  }
+
+  if (!job.status_url || !job.response_url) {
+    throw new Error('fal.ai did not return job URLs.');
+  }
+
+  for (let i = 0; i < 240; i++) {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+
+    const statusResponse = await fetch(job.status_url, { headers });
+    const status = await statusResponse.json();
+
+    if (!statusResponse.ok) {
+      throw new Error('Could not check generation status.');
+    }
+
+    if (status.status === 'COMPLETED') {
+      const resultResponse = await fetch(job.response_url, { headers });
+      const result = await resultResponse.json();
+
+      if (!resultResponse.ok) {
+        throw new Error('Could not retrieve generated media.');
+      }
+
+      return result;
+    }
+
+    if (status.status === 'FAILED') {
+      throw new Error('fal.ai generation failed.');
+    }
+  }
+
+  throw new Error('Generation is taking too long. Please try again.');
+}
+
+// IMAGE GENERATION
+app.post('/api/generate-image', async (req, res) => {
+  try {
+    const { prompt, resolution } = req.body;
+
+    if (!prompt || typeof prompt !== 'string' || prompt.length > 2000) {
+      return res.status(400).json({ error: 'Enter a valid image prompt.' });
+    }
+
+    const allowed = ['1K', '2K', '4K'];
+    const size = allowed.includes(resolution) ? resolution : '1K';
+
+    const result = await generateWithFal(
+      'fal-ai/nano-banana-2',
+      { prompt, resolution: size }
+    );
+
+    res.json({
+      success: true,
+      images: result.images || [],
+      prompt: result.description || prompt
+    });
+  } catch (error) {
+    console.error('Image error:', error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// VIDEO GENERATION
+app.post('/api/generate-video', async (req, res) => {
+  try {
+    const { prompt, resolution } = req.body;
+
+    if (!prompt || typeof prompt !== 'string' || prompt.length > 2000) {
+      return res.status(400).json({ error: 'Enter a valid video prompt.' });
+    }
+
+    const allowed = ['480P', '768P', '1080P'];
+    const quality = allowed.includes(resolution) ? resolution : '768P';
+
+    const result = await generateWithFal(
+      'minimax/h3-max/text-to-video',
+      {
+        prompt,
+        resolution: quality,
+        prompt_expansion_mode: 'balanced'
+      }
+    );
+
+    res.json({
+      success: true,
+      video: result.video || null,
+      prompt
+    });
+  } catch (error) {
+    console.error('Video error:', error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
