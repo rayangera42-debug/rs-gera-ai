@@ -35,10 +35,6 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 </style>
 </head>
 <body>
-<header>
-<h1>𝕽𝕾 𝕲𝖊𝖗𝖆 AI</h1>
-<p>SUPER SMART • REAL AI • IMAGE & VIDEO CREATOR</p>
-</header>
 <nav>
 <button class="active" onclick="showPanel('chat',this)">Chat</button>
 <button onclick="showPanel('image',this)">Images</button>
@@ -205,6 +201,43 @@ document.getElementById('chatInput').addEventListener('keydown',e=>{
  if(e.key==='Enter')sendChat();
 });
 addMessage('Hello! Welcome to RS GERA AI.','assistant');
+const avatarUpload = document.getElementById('avatarUpload');
+const profilePreview = document.getElementById('profilePreview');
+const profileInitials = document.getElementById('profileInitials');
+
+const savedAvatar = localStorage.getItem('rsGeraProfilePicture');
+
+if(savedAvatar){
+ profilePreview.src = savedAvatar;
+ profilePreview.style.display = 'block';
+ profileInitials.style.display = 'none';
+}
+
+avatarUpload.addEventListener('change', function(){
+ const file = this.files[0];
+ if(!file) return;
+
+ if(!file.type.startsWith('image/')){
+  alert('Please select an image.');
+  return;
+ }
+
+ const reader = new FileReader();
+
+ reader.onload = function(){
+  profilePreview.src = reader.result;
+  profilePreview.style.display = 'block';
+  profileInitials.style.display = 'none';
+
+  try{
+   localStorage.setItem('rsGeraProfilePicture', reader.result);
+  }catch(error){
+   alert('Image is too large. Please choose a smaller picture.');
+  }
+ };
+
+ reader.readAsDataURL(file);
+});
 </script>
 </body>
 </html>
