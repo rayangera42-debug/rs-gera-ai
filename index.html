@@ -89,9 +89,10 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <textarea id="videoPrompt" placeholder="Describe the video you want..."></textarea>
 <label>Video quality</label>
 <select id="videoQuality">
-<option value="480p">480p</option>
-<option value="768p">768p</option>
-<option value="1080p">1080p</option>
+<option value="720p">720p</option>
+<option value="1080p" selected>1080p</option>
+<option value="1440p">1440p</option>
+<option value="2160p">4K</option>
 </select>
 <button class="action" onclick="generateVideo()">Generate Video</button>
 <div id="videoStatus" class="status"></div>
@@ -194,7 +195,7 @@ async function generateVideo(){
    headers:{'Content-Type':'application/json'},
    body:JSON.stringify({
     prompt:prompt,
-    resolution:document.getElementById('videoQuality').value.toUpperCase()
+    resolution:document.getElementById('videoQuality').value.toLowerCase()
    })
   });
 

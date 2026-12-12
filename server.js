@@ -243,6 +243,7 @@ app.post('/api/generate-image', async (req, res) => {
   }
 });
 
+
 // VIDEO GENERATION
 app.post('/api/generate-video', async (req, res) => {
   try {
@@ -252,15 +253,14 @@ app.post('/api/generate-video', async (req, res) => {
       return res.status(400).json({ error: 'Enter a valid video prompt.' });
     }
 
-    const allowed = ['480P', '768P', '1080P'];
-    const quality = allowed.includes(resolution) ? resolution : '768P';
+    const allowed = ['720p', '1080p', '1440p', '2160p'];
+    const quality = allowed.includes(resolution) ? resolution : '1080p';
 
     const result = await generateWithFal(
-      'minimax/h3-max/text-to-video',
+      'lightricks/ltx-2.5/text-to-video/fast',
       {
         prompt,
-        resolution: quality,
-        prompt_expansion_mode: 'balanced'
+        resolution: quality
       }
     );
 
