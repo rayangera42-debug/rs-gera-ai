@@ -33,6 +33,22 @@ textarea{min-height:100px;resize:vertical}
 
 .user{background:#0284ff;margin-left:auto}
 .assistant{background:#263449}
+
+.message-content{white-space:normal;line-height:1.55;overflow-wrap:anywhere}
+.message-content p{margin:0 0 10px}
+.message-content p:last-child{margin-bottom:0}
+.message-content h1,.message-content h2,.message-content h3{margin:12px 0 7px;line-height:1.3}
+.message-content ul,.message-content ol{padding-left:22px;margin:7px 0 10px}
+.message-content li{margin:4px 0}
+.message-content a{color:#67e8f9;text-decoration:underline;overflow-wrap:anywhere}
+.message-content blockquote{border-left:3px solid #22d3ee;padding:5px 10px;margin:8px 0;background:#0b2535;border-radius:5px}
+.message-content code{background:#0b1220;padding:2px 5px;border-radius:4px}
+.message-content pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1220;padding:10px;border-radius:8px;margin:8px 0}
+.thinking-indicator{color:#67e8f9;padding:10px 12px;font-size:14px}
+.thinking-dots span{animation:thinkingPulse 1.2s infinite;opacity:.25}
+.thinking-dots span:nth-child(2){animation-delay:.2s}
+.thinking-dots span:nth-child(3){animation-delay:.4s}
+@keyframes thinkingPulse{50%{opacity:1}}
 .row{display:flex;gap:8px}
 .row input{flex:1;min-width:0}
 .row button{background:#0284ff;color:white}
@@ -123,10 +139,110 @@ function showPanel(id,btn){
  btn.classList.add('active');
 }
 
+
+function renderChatMarkdown(text, container){
+ const lines = text.split('\n');
+ let paragraph = [];
+ let list = null;
+ let quote = false;
+ let code = false;
+ let codeLines = [];
+
+ function inline(parent, value){
+  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`]+`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<]+))/g;
+  let last = 0, match;
+  while((match = pattern.exec(value))){
+   parent.appendChild(document.createTextNode(value.slice(last, match.index)));
+   let el;
+   if(match[1].startsWith('**') || match[1].startsWith('__')){
+    el = document.createElement('strong');
+    el.textContent = match[1].slice(2,-2);
+   }else if(match[1].startsWith('~~')){
+    el = document.createElement('del');
+    el.textContent = match[1].slice(2,-2);
+   }else if(match[1].startsWith('`')){
+    el = document.createElement('code');
+    el.textContent = match[1].slice(1,-1);
+   }else{
+    el = document.createElement('a');
+    const url = match[3] || match[4];
+    el.href = url.replace(/[.,!?]+$/,'');
+    el.textContent = match[2] || el.href;
+    el.target = '_blank';
+    el.rel = 'noopener noreferrer';
+   }
+   parent.appendChild(el);
+   last = pattern.lastIndex;
+  }
+  parent.appendChild(document.createTextNode(value.slice(last)));
+ }
+
+ function flushParagraph(){
+  if(!paragraph.length)return;
+  const el = document.createElement('p');
+  paragraph.forEach((line,i)=>{
+   if(i)el.appendChild(document.createTextNode(' '));
+   inline(el,line);
+  });
+  container.appendChild(el);
+  paragraph=[];
+ }
+ function closeList(){list=null;}
+
+ for(const line of lines){
+  if(line.trim().startsWith('```')){
+   flushParagraph();closeList();
+   if(code){
+    const pre=document.createElement('pre');
+    const codeEl=document.createElement('code');
+    codeEl.textContent=codeLines.join('\n');
+    pre.appendChild(codeEl);container.appendChild(pre);
+    codeLines=[];code=false;
+   }else{code=true;codeLines=[];}
+   continue;
+  }
+  if(code){codeLines.push(line);continue;}
+  if(!line.trim()){flushParagraph();closeList();quote=false;continue;}
+
+  const heading=line.match(/^(#{1,3})\s+(.+)$/);
+  if(heading){
+   flushParagraph();closeList();
+   const el=document.createElement('h'+heading[1].length);
+   inline(el,heading[2]);container.appendChild(el);continue;
+  }
+  const bullet=line.match(/^\s*[-*]\s+(.+)$/);
+  const numbered=line.match(/^\s*\d+[.)]\s+(.+)$/);
+  if(bullet||numbered){
+   flushParagraph();
+   const type=bullet?'ul':'ol';
+   if(!list||list.tagName.toLowerCase()!==type){
+    closeList();list=document.createElement(type);container.appendChild(list);
+   }
+   const li=document.createElement('li');
+   inline(li,(bullet||numbered)[1]);list.appendChild(li);continue;
+  }
+  if(line.startsWith('>')){
+   flushParagraph();closeList();
+   const el=document.createElement('blockquote');
+   inline(el,line.replace(/^>\s?/,''));container.appendChild(el);continue;
+  }
+  closeList();paragraph.push(line);
+ }
+ flushParagraph();
+ if(code){
+  const pre=document.createElement('pre');
+  pre.textContent=codeLines.join('\n');container.appendChild(pre);
+ }
+}
+
 function addMessage(text,who,historyEntry=null){
  const d=document.createElement('div');
  d.className='message '+who;
- d.textContent=text;
+ const content=document.createElement('div');
+ content.className='message-content';
+ if(who==='assistant')renderChatMarkdown(text,content);
+ else content.textContent=text;
+ d.appendChild(content);
  d.dataset.messageText=text;
  d._historyEntry=historyEntry;
 
@@ -190,6 +306,13 @@ async function sendChat(){
  input.value='';
  addMessage(text,'user');
  history.push({role:'user',content:text});
+ const messages=document.getElementById('messages');
+ const thinking=document.createElement('div');
+ thinking.className='thinking-indicator';
+ thinking.innerHTML='RS GERA AI is thinking<span class="thinking-dots"><span>.</span><span>.</span><span>.</span></span>';
+ messages.appendChild(thinking);
+ messages.scrollTop=messages.scrollHeight;
+
  try{
   const r=await fetch(API_BASE+'/api/chat',{
    method:'POST',
@@ -198,10 +321,12 @@ async function sendChat(){
   });
   const data=await r.json();
   if(!r.ok||data.error)throw new Error(data.error||'Chat failed');
+  thinking.remove();
   const reply=data.reply||'No reply received.';
   history.push({role:'assistant',content:reply});
   addMessage(reply,'assistant');
  }catch(e){
+  thinking.remove();
   addMessage('Error: '+e.message,'assistant');
  }
 }
