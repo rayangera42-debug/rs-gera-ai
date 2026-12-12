@@ -35,6 +35,21 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 </style>
 </head>
 <body>
+<header style="background:linear-gradient(120deg,#000428,#004e92);padding:18px;display:flex;align-items:center;gap:15px;text-align:left;">
+
+<label for="avatarUpload" style="width:95px;height:95px;min-width:95px;border-radius:50%;border:4px solid #22d3ee;background:#263449;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;">
+<img id="profilePreview" style="width:100%;height:100%;object-fit:cover;display:none;">
+<span id="profileInitials" style="color:white;font-size:20px;">RS</span>
+</label>
+
+<input type="file" id="avatarUpload" accept="image/*" style="display:none;">
+
+<div>
+<h1 style="color:#fff;font-size:27px;">𝕽𝕾 𝕲𝖊𝖗𝖆 AI</h1>
+<p style="color:#22d3ee;font-size:12px;margin-top:7px;">SUPER SMART - REAL AI - PHOTO EDITOR</p>
+<p style="color:white;font-size:14px;margin-top:5px;">Tap circle to put YOUR picture</p>
+</div>
+</header>
 <nav>
 <button class="active" onclick="showPanel('chat',this)">Chat</button>
 <button onclick="showPanel('image',this)">Images</button>
