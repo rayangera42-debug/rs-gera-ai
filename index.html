@@ -73,12 +73,20 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <option value="cartoon">Cartoon</option>
 <option value="anime">Anime</option>
 <option value="cinematic">Cinematic</option>
+<option value="3d">3D realistic animation</option>
+<option value="black-white">Black & White</option>
 </select>
 <label>Resolution</label>
 <select id="imageSize">
 <option value="1K">1K</option>
 <option value="2K">2K</option>
 <option value="4K">4K</option>
+</select>
+<label>File format</label>
+<select id="imageFormat">
+<option value="jpeg">JPG</option>
+<option value="png">PNG</option>
+<option value="webp">WebP</option>
 </select>
 <button class="action" onclick="generateImage()">Generate Image</button>
 <div id="imageStatus" class="status"></div>
@@ -154,7 +162,8 @@ async function generateImage(){
    headers:{'Content-Type':'application/json'},
    body:JSON.stringify({
     prompt:prompt+', '+document.getElementById('imageStyle').value+' style',
-resolution:document.getElementById('imageSize').value   })
+resolution:document.getElementById('imageSize').value,
+    format:document.getElementById('imageFormat').value   })
   });
   const data=await r.json();
   if(!r.ok||data.error)throw new Error(data.error||'Image generation failed');

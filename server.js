@@ -1,5 +1,6 @@
 
 const express = require('express');
+const sharp = require('sharp');
 const app = express();
 
 app.use(express.json({ limit: '1mb' }));
@@ -215,34 +216,64 @@ async function generateWithFal(model, input) {
   throw new Error('Generation is taking too long. Please try again.');
 }
 
-// IMAGE GENERATION
+// IMAGE GENERATION - CLOUDFLARE
 app.post('/api/generate-image', async (req, res) => {
   try {
-    const { prompt, resolution } = req.body;
+    const { prompt, format } = req.body;
 
-    if (!prompt || typeof prompt !== 'string' || prompt.length > 2000) {
-      return res.status(400).json({ error: 'Enter a valid image prompt.' });
+    if (!prompt || typeof prompt !== 'string' || prompt.length > 2048) {
+      return res.status(400).json({ error: 'Enter a valid image prompt (maximum 2048 characters).' });
     }
 
-    const allowed = ['1K', '2K', '4K'];
-    const size = allowed.includes(resolution) ? resolution : '1K';
+    const allowedFormats = ['jpeg', 'png', 'webp'];
+    const outputFormat = allowedFormats.includes(format) ? format : 'jpeg';
 
-    const result = await generateWithFal(
-      'fal-ai/nano-banana-2',
-      { prompt, resolution: size }
+    if (!process.env.CLOUDFLARE_ACCOUNT_ID || !process.env.CLOUDFLARE_API_TOKEN) {
+      throw new Error('Cloudflare is not configured. Check the Render environment variables.');
+    }
+
+    const response = await fetch(
+      'https://api.cloudflare.com/client/v4/accounts/' +
+      process.env.CLOUDFLARE_ACCOUNT_ID +
+      '/ai/run/@cf/black-forest-labs/flux-1-schnell',
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + process.env.CLOUDFLARE_API_TOKEN,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ prompt, steps: 8 })
+      }
     );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success || !data.result || !data.result.image) {
+      const message = data.errors?.map(e => e.message).join('; ');
+      throw new Error(message || 'Cloudflare image generation failed.');
+    }
+
+    const imageBuffer = Buffer.from(data.result.image, 'base64');
+    const converted = await sharp(imageBuffer)
+      .toFormat(outputFormat)
+      .toBuffer();
+
+    const mime = outputFormat === 'jpeg'
+      ? 'image/jpeg'
+      : 'image/' + outputFormat;
 
     res.json({
       success: true,
-      images: result.images || [],
-      prompt: result.description || prompt
+      images: [{
+        url: 'data:' + mime + ';base64,' + converted.toString('base64')
+      }],
+      prompt
     });
   } catch (error) {
-    console.error('Image error:', error.message);
+    console.error('Cloudflare image error:', error.message);
     res.status(500).json({ error: error.message });
   }
 });
-
 
 // VIDEO GENERATION
 app.post('/api/generate-video', async (req, res) => {
