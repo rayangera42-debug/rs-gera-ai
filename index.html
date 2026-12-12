@@ -139,7 +139,6 @@ function addMessage(text,who,historyEntry=null){
  }
 
  function showToolbar(){
-  document.querySelectorAll('.message-actions').forEach(el=>el.classList.remove('show'));
   let bar=d.querySelector('.message-actions');
   if(!bar){
    bar=document.createElement('div');
@@ -181,6 +180,7 @@ function addMessage(text,who,historyEntry=null){
  d.addEventListener('contextmenu',e=>e.preventDefault());
 
  document.getElementById('messages').appendChild(d);
+ showToolbar();
  document.getElementById('messages').scrollTop=999999;
 }
 async function sendChat(){
