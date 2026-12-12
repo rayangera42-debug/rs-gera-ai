@@ -180,7 +180,7 @@ function addMessage(text,who,historyEntry=null){
  d.addEventListener('contextmenu',e=>e.preventDefault());
 
  document.getElementById('messages').appendChild(d);
- showToolbar();
+ if(who==='assistant') showToolbar();
  document.getElementById('messages').scrollTop=999999;
 }
 async function sendChat(){
