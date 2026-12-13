@@ -2,6 +2,7 @@
 const express = require('express');
 const sharp = require('sharp');
 const OpenAI = require('openai');
+const crypto = require('crypto');
 const app = express();
 
 app.use(express.json({ limit: '1mb' }));
@@ -370,6 +371,249 @@ app.post('/api/generate-video', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+// =====================================
+// RS GERA AI PRIVATE ADMIN DASHBOARD
+// =====================================
+
+const visitors = new Map();
+const loginAttempts = new Map();
+const ADMIN_COOKIE = 'rsgera_admin';
+const SESSION_DURATION = 8 * 60 * 60 * 1000;
+
+if (!process.env.ADMIN_PASSWORD || !process.env.ADMIN_SESSION_SECRET) {
+  throw new Error('Missing required administrator security environment variables.');
+}
+
+function makeAdminSession() {
+  const payload = Buffer.from(JSON.stringify({
+    expires: Date.now() + SESSION_DURATION,
+    nonce: crypto.randomBytes(24).toString('hex')
+  })).toString('base64url');
+
+  const signature = crypto
+    .createHmac('sha256', process.env.ADMIN_SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+
+  return payload + '.' + signature;
+}
+
+function isAdmin(req) {
+  try {
+    const cookie = (req.headers.cookie || '')
+      .split(';')
+      .map(v => v.trim())
+      .find(v => v.startsWith(ADMIN_COOKIE + '='));
+
+    if (!cookie) return false;
+
+    const token = cookie.slice(ADMIN_COOKIE.length + 1);
+    const parts = token.split('.');
+    if (parts.length !== 2) return false;
+
+    const [payload, signature] = parts;
+    const expected = crypto
+      .createHmac('sha256', process.env.ADMIN_SESSION_SECRET)
+      .update(payload)
+      .digest('base64url');
+
+    const a = Buffer.from(signature);
+    const b = Buffer.from(expected);
+
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return false;
+    }
+
+    const data = JSON.parse(
+      Buffer.from(payload, 'base64url').toString()
+    );
+
+    return Number(data.expires) > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function requireAdmin(req, res, next) {
+  if (!isAdmin(req)) {
+    return res.status(401).json({ error: 'Administrator login required.' });
+  }
+  next();
+}
+
+app.get('/admin', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.type('html').send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS GERA AI Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#07111f;color:#eaf4ff;font-family:Arial,sans-serif;padding:24px}
+main{max-width:850px;margin:35px auto}
+.card{background:#101f32;border:1px solid #24415d;border-radius:14px;padding:22px;margin:15px 0}
+h1{color:#67e8f9}
+input,button{width:100%;padding:13px;margin-top:12px;border-radius:8px;border:1px solid #34516b}
+input{background:#07111f;color:white}
+button{background:#0891b2;color:white;font-weight:bold;cursor:pointer}
+.muted{color:#9bb1c8}
+.number{font-size:42px;font-weight:bold;color:#67e8f9}
+.item{padding:12px 0;border-bottom:1px solid #294057}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>RS GERA AI</h1>
+<p class="muted">Private administrator dashboard</p>
+<section id="login" class="card">
+<h2>Administrator login</h2>
+<form id="loginForm">
+<input id="password" type="password" placeholder="Administrator password" required autocomplete="current-password">
+<button type="submit">Sign in securely</button>
+</form>
+<p id="loginMessage" class="muted"></p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="card">
+<h2>Visitors currently online</h2>
+<div class="number" id="count">0</div>
+<p class="muted">Anonymous active visitors</p>
+<button id="refresh">Refresh now</button>
+<button id="logout">Log out</button>
+</div>
+<div class="card">
+<h2>Active visitors</h2>
+<div id="visitorList" class="muted">Loading...</div>
+</div>
+</section>
+</main>
+<script>
+const login=document.getElementById('login');
+const dashboard=document.getElementById('dashboard');
+async function loadVisitors(){
+ const r=await fetch('/api/admin/visitors',{credentials:'same-origin'});
+ if(r.status===401){dashboard.classList.add('hidden');login.classList.remove('hidden');return;}
+ if(!r.ok)return;
+ const data=await r.json();
+ document.getElementById('count').textContent=data.count;
+ const list=document.getElementById('visitorList');
+ list.replaceChildren();
+ if(!data.visitors.length){list.textContent='No active visitors right now.';return;}
+ data.visitors.forEach(v=>{
+  const item=document.createElement('div');
+  item.className='item';
+  item.textContent='Section: '+v.section+' · Last active: '+new Date(v.lastSeen).toLocaleTimeString();
+  list.appendChild(item);
+ });
+}
+async function checkLogin(){
+ const r=await fetch('/api/admin/visitors',{credentials:'same-origin'});
+ if(r.ok){login.classList.add('hidden');dashboard.classList.remove('hidden');loadVisitors();}
+}
+document.getElementById('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const password=document.getElementById('password').value;
+ const r=await fetch('/api/admin/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
+ const data=await r.json();
+ document.getElementById('loginMessage').textContent=data.error||'';
+ if(r.ok){document.getElementById('password').value='';login.classList.add('hidden');dashboard.classList.remove('hidden');loadVisitors();}
+});
+document.getElementById('refresh').onclick=loadVisitors;
+document.getElementById('logout').onclick=async()=>{
+ await fetch('/api/admin/logout',{method:'POST',credentials:'same-origin'});
+ dashboard.classList.add('hidden');login.classList.remove('hidden');
+};
+checkLogin();
+setInterval(()=>{if(!dashboard.classList.contains('hidden'))loadVisitors();},5000);
+</script>
+</body>
+</html>`);
+});
+
+app.post('/api/admin/login', (req, res) => {
+  const now = Date.now();
+  const ip = req.ip || 'unknown';
+  const attempts = loginAttempts.get(ip) || { count: 0, start: now };
+
+  if (now - attempts.start > 15 * 60 * 1000) {
+    attempts.count = 0;
+    attempts.start = now;
+  }
+
+  if (attempts.count >= 5) {
+    return res.status(429).json({ error: 'Too many attempts. Try again later.' });
+  }
+
+  const supplied = Buffer.from(
+    typeof req.body.password === 'string' ? req.body.password : ''
+  );
+  const configured = Buffer.from(process.env.ADMIN_PASSWORD || '');
+
+  const valid = configured.length > 0 &&
+    supplied.length === configured.length &&
+    crypto.timingSafeEqual(supplied, configured);
+
+  if (!valid) {
+    attempts.count++;
+    loginAttempts.set(ip, attempts);
+    return res.status(401).json({ error: 'Incorrect administrator password.' });
+  }
+
+  loginAttempts.delete(ip);
+  res.setHeader('Set-Cookie',
+    ADMIN_COOKIE + '=' + makeAdminSession() +
+    '; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=28800'
+  );
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ success: true });
+});
+
+app.post('/api/admin/logout', requireAdmin, (req, res) => {
+  res.setHeader('Set-Cookie',
+    ADMIN_COOKIE + '=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0'
+  );
+  res.json({ success: true });
+});
+
+app.get('/api/admin/visitors', requireAdmin, (req, res) => {
+  const now = Date.now();
+
+  for (const [id, visitor] of visitors) {
+    if (now - visitor.lastSeen > 45000) visitors.delete(id);
+  }
+
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    count: visitors.size,
+    visitors: Array.from(visitors.values()).map(v => ({
+      section: v.section,
+      lastSeen: v.lastSeen
+    }))
+  });
+});
+
+app.post('/api/visitor/heartbeat', (req, res) => {
+  const { visitorId, section } = req.body || {};
+  const allowedSections = ['Home', 'Chat', 'Images', 'Videos'];
+
+  if (typeof visitorId !== 'string' ||
+      !/^[a-zA-Z0-9-]{16,80}$/.test(visitorId) ||
+      !allowedSections.includes(section)) {
+    return res.status(400).json({ error: 'Invalid visitor activity.' });
+  }
+
+  visitors.set(visitorId, {
+    section,
+    lastSeen: Date.now()
+  });
+
+  res.json({ success: true });
+});
+
 console.log('Cloudflare settings:', {
   accountIdPresent: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID),
   apiTokenPresent: Boolean(process.env.CLOUDFLARE_API_TOKEN)

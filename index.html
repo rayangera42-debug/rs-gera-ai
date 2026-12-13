@@ -128,16 +128,46 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <div id="videoResult" class="result"></div>
 </section>
 </main>
+<footer>Anonymous activity (current section and last active time) is used to display live visitor counts to the administrator. No visitor names or accounts are collected for this dashboard.</footer>
 <script>
 const API_BASE='https://rs-gera-ai.onrender.com';
 let history=[];
+
+let visitorId;
+try {
+ visitorId = sessionStorage.getItem('rsGeraVisitorId');
+ if (!visitorId) {
+  visitorId = crypto.randomUUID();
+  sessionStorage.setItem('rsGeraVisitorId', visitorId);
+ }
+} catch (error) {
+ visitorId = crypto.randomUUID();
+}
+
+function sendVisitorHeartbeat(section) {
+ fetch(API_BASE + '/api/visitor/heartbeat', {
+  method: 'POST',
+  headers: {'Content-Type': 'application/json'},
+  body: JSON.stringify({visitorId, section})
+ }).catch(() => {});
+}
 
 function showPanel(id,btn){
  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
  document.getElementById(id).classList.add('active');
  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
  btn.classList.add('active');
+
+ const sections = {chat:'Chat', image:'Images', video:'Videos'};
+ sendVisitorHeartbeat(sections[id] || 'Home');
 }
+
+sendVisitorHeartbeat('Chat');
+setInterval(() => {
+ const activePanel = document.querySelector('.panel.active');
+ const sections = {chat:'Chat', image:'Images', video:'Videos'};
+ sendVisitorHeartbeat(activePanel ? (sections[activePanel.id] || 'Home') : 'Home');
+}, 15000);
 
 
 function renderChatMarkdown(text, container){
