@@ -1,6 +1,7 @@
 
 const express = require('express');
 const sharp = require('sharp');
+const OpenAI = require('openai');
 const app = express();
 
 app.use(express.json({ limit: '1mb' }));
@@ -88,15 +89,43 @@ Your mission is to provide excellent answers and make every
 conversation useful.
 `;
 
+async function generateWithOpenAI(messages) {
+  if (!process.env.OPENAI_API_KEY) {
+    throw new Error('OPENAI_API_KEY is missing on the server.');
+  }
+
+  const client = new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY
+  });
+
+  const response = await client.responses.create({
+    model: process.env.OPENAI_MODEL || 'gpt-6.2-sol',
+    instructions: SYSTEM_PROMPT,
+    input: messages,
+    max_output_tokens: 2048
+  });
+
+  const reply = response.output_text;
+
+  if (!reply || !reply.trim()) {
+    throw new Error('OpenAI returned an empty response.');
+  }
+
+  return reply;
+}
+
 app.get('/', (req, res) => {
   res.json({ status: 'RS GERA AI is online!' });
 });
 
 app.post('/api/chat', async (req, res) => {
   try {
-    if (!process.env.GROQ_API_KEY) {
+    const hasGroq = Boolean(process.env.GROQ_API_KEY);
+    const hasOpenAI = Boolean(process.env.OPENAI_API_KEY);
+
+    if (!hasGroq && !hasOpenAI) {
       return res.status(500).json({
-        reply: 'Groq API key is missing on the server.'
+        reply: 'No AI provider is configured on the server.'
       });
     }
 
@@ -126,53 +155,74 @@ app.post('/api/chat', async (req, res) => {
       });
     }
 
-    const response = await fetch(
-      'https://api.groq.com/openai/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${process.env.GROQ_API_KEY}`
-        },
-        body: JSON.stringify({
-          model: 'openai/gpt-oss-120b',
-          messages: [
-            { role: 'system', content: SYSTEM_PROMPT },
-            ...cleanMessages
-          ],
-          max_completion_tokens: 2048
-        })
+    let groqError = null;
+
+    if (hasGroq) {
+      try {
+        const response = await fetch(
+          'https://api.groq.com/openai/v1/chat/completions',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${process.env.GROQ_API_KEY}`
+            },
+            body: JSON.stringify({
+              model: 'openai/gpt-oss-120b',
+              messages: [
+                { role: 'system', content: SYSTEM_PROMPT },
+                ...cleanMessages
+              ],
+              max_completion_tokens: 2048
+            })
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.error?.message || `Groq request failed (${response.status})`
+          );
+        }
+
+        const reply = data.choices?.[0]?.message?.content;
+
+        if (!reply || !reply.trim()) {
+          throw new Error('Groq returned an empty response.');
+        }
+
+        return res.json({ reply });
+
+      } catch (error) {
+        groqError = error;
+        console.error('Groq failed; attempting OpenAI fallback:', error.message);
       }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      console.error('Groq error:', data);
-      return res.status(response.status).json({
-        reply: data.error?.message || 'AI service error. Try again.'
-      });
     }
 
-    const reply = data.choices?.[0]?.message?.content;
-
-    if (!reply) {
-      return res.status(502).json({
-        reply: 'The AI returned an empty response. Please try again.'
-      });
+    if (hasOpenAI) {
+      try {
+        const reply = await generateWithOpenAI(cleanMessages);
+        return res.json({ reply });
+      } catch (error) {
+        console.error('OpenAI fallback failed:', error.message);
+      }
     }
 
-    res.json({ reply });
+    console.error('All available AI providers failed.', groqError?.message || '');
+
+    return res.status(502).json({
+      reply: 'Our AI services are temporarily unavailable. Please try again.'
+    });
 
   } catch (error) {
-    console.error('Server error:', error);
-    res.status(500).json({
+    console.error('Chat server error:', error);
+    return res.status(500).json({
       reply: 'Connection problem. Please try again.'
     });
   }
 });
 
- // =====================================
  // RS GERA AI - FAL.AI IMAGE & VIDEO
  // =====================================
 
