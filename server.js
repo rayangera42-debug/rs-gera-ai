@@ -316,6 +316,11 @@ app.post('/api/generate-video', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+console.log('Cloudflare settings:', {
+  accountIdPresent: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID),
+  apiTokenPresent: Boolean(process.env.CLOUDFLARE_API_TOKEN)
+});
+
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
