@@ -26,6 +26,7 @@ textarea{min-height:100px;resize:vertical}
 .status{color:#22d3ee;margin:10px 0;white-space:pre-wrap}
 #messages{height:45vh;overflow-y:auto;background:#111827;border-radius:12px;padding:12px;margin-bottom:10px}
 .message{padding:11px;margin:8px 0;border-radius:12px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}
+.message-time{display:block;text-align:right;font-size:11px;line-height:1;margin-top:6px;opacity:.7}
 
 .user{background:#0284ff;margin-left:auto}
 .assistant{background:#263449}
@@ -239,6 +240,13 @@ function addMessage(text,who,historyEntry=null){
  if(who==='assistant')renderChatMarkdown(text,content);
  else content.textContent=text;
  d.appendChild(content);
+
+ const timestamp=document.createElement('span');
+ timestamp.className='message-time';
+ timestamp.textContent=new Date().toLocaleTimeString([],{
+  hour:'2-digit',minute:'2-digit',hour12:false
+ });
+ d.appendChild(timestamp);
  d.dataset.messageText=text;
  d._historyEntry=historyEntry;
 
