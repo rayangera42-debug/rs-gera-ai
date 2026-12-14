@@ -109,10 +109,10 @@ async function generateWithOpenAI(messages, attachments = []) {
       throw new Error('Invalid attachment.');
     }
 
-    const match = file.data.match(/^data:([^;]+);base64,([A-Za-z0-9+/=]+)$/);
+    const match = file.data.match(/^data:([^;,]+)(?:;[^,]*)?;base64,([A-Za-z0-9+/=]+)$/);
     if (!match) throw new Error('Invalid attachment data.');
 
-    const mime = match[1].toLowerCase();
+    const mime = match[1].split(';')[0].trim().toLowerCase();
     const buffer = Buffer.from(match[2], 'base64');
     totalBytes += buffer.length;
 
@@ -327,6 +327,105 @@ app.post('/api/chat', async (req, res) => {
     return res.status(500).json({
       reply: 'Connection problem. Please try again.'
     });
+  }
+});
+
+
+// RS GERA AI - VOICE TRANSCRIPTION
+app.post('/api/transcribe', async (req, res) => {
+  try {
+    if (!process.env.OPENAI_API_KEY) {
+      return res.status(503).json({ error: 'Voice recording requires OpenAI to be configured.' });
+    }
+
+    const audio = req.body.audio;
+    if (!audio || typeof audio.data !== 'string') {
+      return res.status(400).json({ error: 'No recording was received.' });
+    }
+
+    const match = audio.data.match(/^data:([^;,]+)(?:;[^,]*)?;base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) {
+      return res.status(400).json({ error: 'Invalid audio recording.' });
+    }
+
+    const mime = match[1].split(';')[0].trim().toLowerCase();
+    const allowed = {
+      'audio/webm': 'webm',
+      'audio/ogg': 'ogg',
+      'audio/mp4': 'mp4',
+      'audio/mpeg': 'mp3',
+      'audio/mp3': 'mp3',
+      'audio/wav': 'wav',
+      'audio/x-wav': 'wav',
+      'audio/mp4a-latm': 'm4a',
+      'audio/m4a': 'm4a'
+    };
+
+    if (!allowed[mime]) {
+      return res.status(400).json({ error: 'This audio format is not supported.' });
+    }
+
+    const buffer = Buffer.from(match[2], 'base64');
+    if (!buffer.length || buffer.length > 8 * 1024 * 1024) {
+      return res.status(400).json({ error: 'Recording must be smaller than 8 MB.' });
+    }
+
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const file = new File(
+      [buffer],
+      audio.name || `recording.${allowed[mime]}`,
+      { type: mime }
+    );
+
+    const result = await client.audio.transcriptions.create({
+      file,
+      model: 'gpt-transcribe'
+    });
+
+    if (!result.text || !result.text.trim()) {
+      return res.status(400).json({ error: 'No speech was detected. Please try again.' });
+    }
+
+    return res.json({ text: result.text.trim() });
+  } catch (error) {
+    console.error('Voice transcription failed:', error.message);
+    return res.status(500).json({ error: 'Could not transcribe the recording. Please try again.' });
+  }
+});
+
+// RS GERA AI - OPTIONAL SPOKEN ANSWERS
+app.post('/api/voice', async (req, res) => {
+  try {
+    if (!process.env.OPENAI_API_KEY) {
+      return res.status(503).json({ error: 'Voice playback requires OpenAI to be configured.' });
+    }
+
+    const input = typeof req.body.text === 'string' ? req.body.text.trim() : '';
+    if (!input) {
+      return res.status(400).json({ error: 'No answer text was provided.' });
+    }
+
+    if (input.length > 3500) {
+      return res.status(400).json({ error: 'This answer is too long for voice playback.' });
+    }
+
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const speech = await client.audio.speech.create({
+      model: 'gpt-4o-mini-tts',
+      voice: 'coral',
+      input,
+      instructions: 'Speak naturally and warmly in a clear, friendly feminine-sounding voice.',
+      response_format: 'mp3'
+    });
+
+    const audioBuffer = Buffer.from(await speech.arrayBuffer());
+    res.set('Content-Type', 'audio/mpeg');
+    res.set('Content-Length', String(audioBuffer.length));
+    res.set('Cache-Control', 'no-store');
+    return res.send(audioBuffer);
+  } catch (error) {
+    console.error('Voice generation failed:', error.message);
+    return res.status(500).json({ error: 'Could not generate spoken audio. Please try again.' });
   }
 });
 

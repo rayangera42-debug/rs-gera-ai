@@ -83,6 +83,7 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <div id="attachmentPreview"></div>
 <div class="row" id="chatComposer">
 <button type="button" id="attachButton" onclick="toggleAttachments()">+</button>
+<button type="button" id="recordButton" onclick="toggleVoiceRecording()" title="Record a voice question">🎙️</button>
 <input id="chatInput" placeholder="Ask me anything...">
 <button type="button" onclick="sendChat()">Send</button>
 </div>
@@ -284,6 +285,15 @@ function addMessage(text,who,historyEntry=null){
  else content.textContent=text;
  d.appendChild(content);
 
+ if(who==='assistant'){
+  const voiceButton=document.createElement('button');
+  voiceButton.type='button';
+  voiceButton.className='voice-play-button';
+  voiceButton.textContent='🔊 Listen';
+  voiceButton.onclick=()=>playAssistantVoice(text,voiceButton);
+  d.appendChild(voiceButton);
+ }
+
  const timestamp=document.createElement('span');
  timestamp.className='message-time';
  timestamp.textContent=new Date().toLocaleTimeString([],{
@@ -366,6 +376,71 @@ async function handleChatFiles(event){
 ['cameraInput','photoInput','fileInput'].forEach(id=>{
  document.getElementById(id).addEventListener('change',handleChatFiles);
 });
+
+async function playAssistantVoice(text,button){
+ let voiceAudioUrl=null;
+ if(!text || button.disabled)return;
+
+ button.disabled=true;
+ button.textContent='Preparing voice...';
+
+ if(window.currentAssistantAudio){
+  window.currentAssistantAudio.pause();
+  window.currentAssistantAudio=null;
+ }
+ if(window.currentAssistantVoiceButton){
+  window.currentAssistantVoiceButton.disabled=false;
+  window.currentAssistantVoiceButton.textContent='🔊 Listen';
+ }
+
+ try{
+  const response=await fetch(API_BASE+'/api/voice',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({text})
+  });
+
+  if(!response.ok){
+   let error='Voice playback failed.';
+   try{
+    const data=await response.json();
+    error=data.error || error;
+   }catch(e){}
+   throw new Error(error);
+  }
+
+  const blob=await response.blob();
+  const url=URL.createObjectURL(blob); voiceAudioUrl=url;
+  const audio=new Audio(url);
+
+  window.currentAssistantAudio=audio;
+  window.currentAssistantVoiceButton=button;
+
+  audio.onended=()=>{
+   URL.revokeObjectURL(url);
+   button.disabled=false;
+   button.textContent='🔊 Listen';
+   window.currentAssistantAudio=null;
+   window.currentAssistantVoiceButton=null;
+  };
+
+  audio.onerror=()=>{
+   URL.revokeObjectURL(url);
+   button.disabled=false;
+   button.textContent='🔊 Listen';
+   window.currentAssistantAudio=null;
+   window.currentAssistantVoiceButton=null;
+  };
+
+  await audio.play();
+  button.textContent='⏹ Playing...';
+ }catch(error){
+  button.disabled=false;
+  button.textContent='🔊 Listen';
+  if(voiceAudioUrl)URL.revokeObjectURL(voiceAudioUrl);
+  addMessage('Voice playback error: '+error.message,'assistant');
+ }
+}
 
 async function sendChat(){
  const input=document.getElementById('chatInput');
@@ -522,6 +597,97 @@ avatarUpload.addEventListener('change', function(){
 
  reader.readAsDataURL(file);
 });
+
+let voiceRecorder=null;
+let voiceChunks=[];
+let voiceStream=null;
+
+async function toggleVoiceRecording(){
+ const button=document.getElementById('recordButton');
+
+ if(voiceRecorder && voiceRecorder.state==='recording'){
+  button.textContent='Processing...';
+  button.disabled=true;
+  voiceRecorder.stop();
+  return;
+ }
+
+ if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){
+  addMessage('Voice recording is not supported by this browser.','assistant');
+  return;
+ }
+
+ try{
+  voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  voiceChunks=[];
+
+  let mimeType='';
+  if(MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mimeType='audio/webm;codecs=opus';
+  else if(MediaRecorder.isTypeSupported('audio/webm')) mimeType='audio/webm';
+  else if(MediaRecorder.isTypeSupported('audio/mp4')) mimeType='audio/mp4';
+
+  voiceRecorder=new MediaRecorder(voiceStream,mimeType?{mimeType}:undefined);
+
+  voiceRecorder.ondataavailable=event=>{
+   if(event.data && event.data.size)voiceChunks.push(event.data);
+  };
+
+  voiceRecorder.onstop=async()=>{
+   voiceStream?.getTracks().forEach(track=>track.stop());
+   voiceStream=null;
+   const blob=new Blob(voiceChunks,{type:voiceRecorder.mimeType || 'audio/webm'});
+   voiceRecorder=null;
+   voiceChunks=[];
+
+   button.textContent='Processing...';
+
+   try{
+    if(!blob.size)throw new Error('No audio was recorded.');
+
+    const reader=new FileReader();
+    const audioData=await new Promise((resolve,reject)=>{
+     reader.onload=()=>resolve(reader.result);
+     reader.onerror=()=>reject(new Error('Could not read the recording.'));
+     reader.readAsDataURL(blob);
+    });
+
+    const response=await fetch(API_BASE+'/api/transcribe',{
+     method:'POST',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({
+      audio:{
+       name:'recording.'+(blob.type.includes('mp4')?'mp4':'webm'),
+       type:blob.type || 'audio/webm',
+       data:audioData
+      }
+     })
+    });
+
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error || 'Transcription failed.');
+    if(!result.text || !result.text.trim())throw new Error('No speech was detected.');
+
+    document.getElementById('chatInput').value=result.text.trim();
+    await sendChat();
+   }catch(error){
+    addMessage('Voice recording error: '+error.message,'assistant');
+   }finally{
+    button.disabled=false;
+    button.textContent='🎙️';
+   }
+  };
+
+  voiceRecorder.start();
+  button.textContent='⏹ Stop';
+ }catch(error){
+  if(voiceStream)voiceStream.getTracks().forEach(track=>track.stop());
+  voiceStream=null;
+  button.disabled=false;
+  button.textContent='🎙️';
+  addMessage('Microphone error: '+error.message,'assistant');
+ }
+}
+
 </script>
 </body>
 </html>
