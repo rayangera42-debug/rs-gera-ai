@@ -80,10 +80,20 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <section id="chat" class="panel active">
 <h2>Chat with RS GERA AI</h2>
 <div id="messages"></div>
-<div class="row">
+<div id="attachmentPreview"></div>
+<div class="row" id="chatComposer">
+<button type="button" id="attachButton" onclick="toggleAttachments()">+</button>
 <input id="chatInput" placeholder="Ask me anything...">
-<button onclick="sendChat()">Send</button>
+<button type="button" onclick="sendChat()">Send</button>
 </div>
+<div id="attachmentMenu" hidden>
+<button type="button" onclick="document.getElementById('cameraInput').click()">Camera</button>
+<button type="button" onclick="document.getElementById('photoInput').click()">Photos</button>
+<button type="button" onclick="document.getElementById('fileInput').click()">Files</button>
+</div>
+<input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+<input id="photoInput" type="file" accept="image/*" multiple hidden>
+<input id="fileInput" type="file" multiple hidden>
 </section>
 <section id="image" class="panel">
 <h2>AI Image Generator</h2>
@@ -287,17 +297,91 @@ function addMessage(text,who,historyEntry=null){
 
  document.getElementById('messages').scrollTop=999999;
 }
+
+let chatAttachments = [];
+
+function toggleAttachments(){
+ const menu=document.getElementById('attachmentMenu');
+ menu.hidden=!menu.hidden;
+}
+
+function renderAttachmentPreviews(){
+ const box=document.getElementById('attachmentPreview');
+ box.replaceChildren();
+ chatAttachments.forEach((file,index)=>{
+  const item=document.createElement('span');
+  item.style.cssText='display:inline-flex;align-items:center;gap:6px;background:#263449;padding:7px 10px;border-radius:9px;margin:4px;color:white;font-size:13px';
+  item.textContent=file.name;
+  const remove=document.createElement('button');
+  remove.type='button';
+  remove.textContent='×';
+  remove.onclick=()=>{
+   chatAttachments.splice(index,1);
+   renderAttachmentPreviews();
+  };
+  item.appendChild(remove);
+  box.appendChild(item);
+ });
+}
+
+async function handleChatFiles(event){
+ const files=Array.from(event.target.files||[]);
+ for(const file of files){
+  const allowed=['image/jpeg','image/png','image/webp','image/gif',
+   'application/pdf','text/plain','text/markdown','text/csv'].includes(file.type);
+  if(!allowed){
+   alert('Supported attachments: images, PDF and text files.');
+   continue;
+  }
+  const totalSize=chatAttachments.reduce((sum,item)=>sum+item.size,0);
+  if(file.size>8*1024*1024 || totalSize+file.size>8*1024*1024){
+   alert('Attachments must stay within 8 MB total.');
+   continue;
+  }
+  if(chatAttachments.length>=5){
+   alert('You can attach up to 5 files.');
+   break;
+  }
+  if(chatAttachments.some(item=>item.name===file.name && item.size===file.size)){
+   continue;
+  }
+  const data=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result);
+   reader.onerror=reject;
+   reader.readAsDataURL(file);
+  });
+  chatAttachments.push({
+   name:file.name,
+   type:file.type,
+   size:file.size,
+   data
+  });
+ }
+ renderAttachmentPreviews();
+ event.target.value='';
+ document.getElementById('attachmentMenu').hidden=true;
+}
+
+['cameraInput','photoInput','fileInput'].forEach(id=>{
+ document.getElementById(id).addEventListener('change',handleChatFiles);
+});
+
 async function sendChat(){
  const input=document.getElementById('chatInput');
  const text=input.value.trim();
- if(!text)return;
+ if(!text && !chatAttachments.length)return;
+
+ const attachments=chatAttachments.slice();
  input.value='';
- addMessage(text,'user');
- history.push({role:'user',content:text});
+ addMessage(text || 'Attachments: '+attachments.map(f=>f.name).join(', '),'user');
+
+ if(text || attachments.length)history.push({role:'user',content:text || 'Please inspect these attachments.'});
+
  const messages=document.getElementById('messages');
  const thinking=document.createElement('div');
  thinking.className='thinking-indicator';
- thinking.innerHTML='RS GERA AI is thinking<span class="thinking-dots"><span>.</span><span>.</span><span>.</span></span>';
+ thinking.textContent='RS GERA AI is thinking...';
  messages.appendChild(thinking);
  messages.scrollTop=messages.scrollHeight;
 
@@ -305,20 +389,24 @@ async function sendChat(){
   const r=await fetch(API_BASE+'/api/chat',{
    method:'POST',
    headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({messages:history.slice(-12)})
+   body:JSON.stringify({
+    messages:history.slice(-12),
+    attachments:attachments.map(({name,type,data})=>({name,type,data}))
+   })
   });
   const data=await r.json();
-  if(!r.ok||data.error)throw new Error(data.error||'Chat failed');
+  if(!r.ok||data.error)throw new Error(data.error||data.reply||'Chat failed');
   thinking.remove();
   const reply=data.reply||'No reply received.';
   history.push({role:'assistant',content:reply});
   addMessage(reply,'assistant');
+  chatAttachments=[];
+  renderAttachmentPreviews();
  }catch(e){
   thinking.remove();
   addMessage('Error: '+e.message,'assistant');
  }
 }
-
 async function generateImage(){
  const prompt=document.getElementById('imagePrompt').value.trim();
  const status=document.getElementById('imageStatus');

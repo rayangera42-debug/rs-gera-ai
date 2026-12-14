@@ -7,7 +7,7 @@ const { Pool } = require('pg');
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 5 });
 const app = express();
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '12mb' }));
 
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
@@ -92,7 +92,7 @@ Your mission is to provide excellent answers and make every
 conversation useful.
 `;
 
-async function generateWithOpenAI(messages) {
+async function generateWithOpenAI(messages, attachments = []) {
   if (!process.env.OPENAI_API_KEY) {
     throw new Error('OPENAI_API_KEY is missing on the server.');
   }
@@ -101,10 +101,88 @@ async function generateWithOpenAI(messages) {
     apiKey: process.env.OPENAI_API_KEY
   });
 
+  const contentParts = [];
+  let totalBytes = 0;
+
+  for (const file of attachments) {
+    if (!file || typeof file.data !== 'string') {
+      throw new Error('Invalid attachment.');
+    }
+
+    const match = file.data.match(/^data:([^;]+);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) throw new Error('Invalid attachment data.');
+
+    const mime = match[1].toLowerCase();
+    const buffer = Buffer.from(match[2], 'base64');
+    totalBytes += buffer.length;
+
+    if (totalBytes > 8 * 1024 * 1024) {
+      throw new Error('Attachments exceed the 8 MB total limit.');
+    }
+
+    if (mime.startsWith('image/')) {
+      if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(mime)) {
+        throw new Error('Use JPG, PNG, WEBP or GIF images.');
+      }
+
+      contentParts.push({
+        type: 'input_image',
+        image_url: file.data
+      });
+    } else if (mime === 'application/pdf') {
+      contentParts.push({
+        type: 'input_file',
+        filename: String(file.name || 'document.pdf').slice(0, 120),
+        file_data: file.data
+      });
+    } else if (mime.startsWith('text/')) {
+      const text = buffer.toString('utf8');
+      if (text.length > 200000) throw new Error('Text attachment is too large.');
+
+      contentParts.push({
+        type: 'input_text',
+        text: 'File: ' + String(file.name || 'text file').slice(0, 120) +
+          '\n\n' + text
+      });
+    } else {
+      throw new Error('Supported files are images, PDF and text files.');
+    }
+  }
+
+  const input = messages.map(message => ({
+    role: message.role,
+    content: message.content
+  }));
+
+  if (contentParts.length) {
+    let lastUser = -1;
+    for (let i = input.length - 1; i >= 0; i--) {
+      if (input[i].role === 'user') {
+        lastUser = i;
+        break;
+      }
+    }
+
+    if (lastUser < 0) {
+      input.push({
+        role: 'user',
+        content: [
+          { type: 'input_text', text: 'Please inspect these attachments.' },
+          ...contentParts
+        ]
+      });
+    } else {
+      input[lastUser].content = [
+        { type: 'input_text', text: input[lastUser].content },
+        ...contentParts
+      ];
+    }
+  }
+
   const response = await client.responses.create({
     model: process.env.OPENAI_MODEL || 'gpt-6.2-sol',
     instructions: SYSTEM_PROMPT,
-    input: messages,
+    input,
     max_output_tokens: 2048
   });
 
@@ -152,10 +230,36 @@ app.post('/api/chat', async (req, res) => {
         content: m.content.slice(0, 4000)
       }));
 
-    if (!cleanMessages.length) {
+    const attachments = Array.isArray(req.body.attachments)
+      ? req.body.attachments
+      : [];
+
+    if (attachments.length > 5) {
       return res.status(400).json({
-        reply: 'Please send a message.'
+        reply: 'You can attach up to 5 files.'
       });
+    }
+
+    if (!cleanMessages.length && !attachments.length) {
+      return res.status(400).json({
+        reply: 'Please send a message or attach a file.'
+      });
+    }
+
+    if (attachments.length) {
+      if (!hasOpenAI) {
+        return res.status(400).json({
+          reply: 'Attachments require an OpenAI provider to be configured.'
+        });
+      }
+
+      try {
+        const reply = await generateWithOpenAI(cleanMessages, attachments);
+        return res.json({ reply });
+      } catch (error) {
+        console.error('Attachment processing failed:', error.message);
+        return res.status(400).json({ reply: error.message });
+      }
     }
 
     let groqError = null;
