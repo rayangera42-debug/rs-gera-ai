@@ -376,69 +376,76 @@ async function handleChatFiles(event){
 ['cameraInput','photoInput','fileInput'].forEach(id=>{
  document.getElementById(id).addEventListener('change',handleChatFiles);
 });
+function playAssistantVoice(text,button){
+ const synth=window.speechSynthesis;
 
-async function playAssistantVoice(text,button){
- let voiceAudioUrl=null;
- if(!text || button.disabled)return;
+ if(!text)return;
 
- button.disabled=true;
- button.textContent='Preparing voice...';
+ if(!synth || !window.SpeechSynthesisUtterance){
+  addMessage('Browser voice playback is not supported on this device.','assistant');
+  return;
+ }
 
  if(window.currentAssistantAudio){
   window.currentAssistantAudio.pause();
   window.currentAssistantAudio=null;
  }
+
  if(window.currentAssistantVoiceButton){
-  window.currentAssistantVoiceButton.disabled=false;
-  window.currentAssistantVoiceButton.textContent='🔊 Listen';
+  const previousButton=window.currentAssistantVoiceButton;
+  const sameButton=previousButton===button;
+
+  synth.cancel();
+  previousButton.disabled=false;
+  previousButton.textContent='🔊 Listen';
+  window.currentAssistantVoiceButton=null;
+  window.currentAssistantUtterance=null;
+
+  if(sameButton)return;
  }
 
- try{
-  const response=await fetch(API_BASE+'/api/voice',{
-   method:'POST',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({text})
-  });
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang='en-US';
+ utterance.rate=1;
+ utterance.pitch=1;
 
-  if(!response.ok){
-   let error='Voice playback failed.';
-   try{
-    const data=await response.json();
-    error=data.error || error;
-   }catch(e){}
-   throw new Error(error);
-  }
+ const voices=synth.getVoices();
+ const preferredVoice=voices.find(voice=>voice.lang==='en-US' && /female|samantha|zira|aria/i.test(voice.name))
+  || voices.find(voice=>voice.lang==='en-US')
+  || voices.find(voice=>voice.lang.startsWith('en'));
 
-  const blob=await response.blob();
-  const url=URL.createObjectURL(blob); voiceAudioUrl=url;
-  const audio=new Audio(url);
+ if(preferredVoice)utterance.voice=preferredVoice;
 
-  window.currentAssistantAudio=audio;
-  window.currentAssistantVoiceButton=button;
+ window.currentAssistantVoiceButton=button;
+ window.currentAssistantUtterance=utterance;
+ button.disabled=false;
+ button.textContent='⏹ Stop';
 
-  audio.onended=()=>{
-   URL.revokeObjectURL(url);
-   button.disabled=false;
-   button.textContent='🔊 Listen';
-   window.currentAssistantAudio=null;
-   window.currentAssistantVoiceButton=null;
-  };
-
-  audio.onerror=()=>{
-   URL.revokeObjectURL(url);
-   button.disabled=false;
-   button.textContent='🔊 Listen';
-   window.currentAssistantAudio=null;
-   window.currentAssistantVoiceButton=null;
-  };
-
-  await audio.play();
-  button.textContent='⏹ Playing...';
- }catch(error){
-  button.disabled=false;
+ utterance.onend=()=>{
+  if(window.currentAssistantUtterance!==utterance)return;
   button.textContent='🔊 Listen';
-  if(voiceAudioUrl)URL.revokeObjectURL(voiceAudioUrl);
-  addMessage('Voice playback error: '+error.message,'assistant');
+  window.currentAssistantVoiceButton=null;
+  window.currentAssistantUtterance=null;
+ };
+
+ utterance.onerror=(event)=>{
+  if(window.currentAssistantUtterance!==utterance)return;
+  button.textContent='🔊 Listen';
+  window.currentAssistantVoiceButton=null;
+  window.currentAssistantUtterance=null;
+
+  if(event.error!=='canceled' && event.error!=='interrupted'){
+   addMessage('Browser voice playback failed. Please check your device text-to-speech settings.','assistant');
+  }
+ };
+
+ try{
+  synth.speak(utterance);
+ }catch(error){
+  button.textContent='🔊 Listen';
+  window.currentAssistantVoiceButton=null;
+  window.currentAssistantUtterance=null;
+  addMessage('Browser voice playback error: '+error.message,'assistant');
  }
 }
 
