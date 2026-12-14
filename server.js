@@ -3,6 +3,8 @@ const express = require('express');
 const sharp = require('sharp');
 const OpenAI = require('openai');
 const crypto = require('crypto');
+const { Pool } = require('pg');
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 5 });
 const app = express();
 
 app.use(express.json({ limit: '1mb' }));
@@ -376,7 +378,7 @@ app.post('/api/generate-video', async (req, res) => {
 // RS GERA AI PRIVATE ADMIN DASHBOARD
 // =====================================
 
-const visitors = new Map();
+
 const loginAttempts = new Map();
 const ADMIN_COOKIE = 'rsgera_admin';
 const SESSION_DURATION = 8 * 60 * 60 * 1000;
@@ -489,6 +491,12 @@ button{background:#0891b2;color:white;font-weight:bold;cursor:pointer}
 <h2>Active visitors</h2>
 <div id="visitorList" class="muted">Loading...</div>
 </div>
+<div class="card">
+<h2>30-day visitor history</h2>
+<p class="muted">Anonymous daily visits, first seen, last seen and section.</p>
+<button id="deleteHistory" type="button">Delete all visitor history</button>
+<div id="historyList" class="muted">Loading history...</div>
+</div>
 </section>
 </main>
 <script>
@@ -500,15 +508,32 @@ async function loadVisitors(){
  if(!r.ok)return;
  const data=await r.json();
  document.getElementById('count').textContent=data.count;
+
  const list=document.getElementById('visitorList');
  list.replaceChildren();
- if(!data.visitors.length){list.textContent='No active visitors right now.';return;}
- data.visitors.forEach(v=>{
-  const item=document.createElement('div');
-  item.className='item';
-  item.textContent='Section: '+v.section+' · Last active: '+new Date(v.lastSeen).toLocaleTimeString();
-  list.appendChild(item);
- });
+ if(!data.visitors.length){
+  list.textContent='No active visitors right now.';
+ } else {
+  data.visitors.forEach(v=>{
+   const item=document.createElement('div');
+   item.className='item';
+   item.textContent='Section: '+v.section+' · Last active: '+new Date(v.lastSeen).toLocaleString();
+   list.appendChild(item);
+  });
+ }
+
+ const historyList=document.getElementById('historyList');
+ historyList.replaceChildren();
+ if(!data.history.length){
+  historyList.textContent='No visitor history recorded yet.';
+ } else {
+  data.history.forEach(v=>{
+   const item=document.createElement('div');
+   item.className='item';
+   item.textContent='Date: '+v.visitDate+' · Section: '+v.section+' · First seen: '+new Date(v.firstSeen).toLocaleString()+' · Last seen: '+new Date(v.lastSeen).toLocaleString()+' · Status: '+(v.online?'Online':'Offline');
+   historyList.appendChild(item);
+  });
+ }
 }
 async function checkLogin(){
  const r=await fetch('/api/admin/visitors',{credentials:'same-origin'});
@@ -526,6 +551,13 @@ document.getElementById('refresh').onclick=loadVisitors;
 document.getElementById('logout').onclick=async()=>{
  await fetch('/api/admin/logout',{method:'POST',credentials:'same-origin'});
  dashboard.classList.add('hidden');login.classList.remove('hidden');
+};
+document.getElementById('deleteHistory').onclick=async()=>{
+ if(!confirm('Delete all visitor history? This cannot be undone.'))return;
+ const r=await fetch('/api/admin/visitors/delete',{method:'POST',credentials:'same-origin'});
+ if(r.status===401){dashboard.classList.add('hidden');login.classList.remove('hidden');return;}
+ if(r.ok){alert('Visitor history deleted.');loadVisitors();}
+ else{alert('Could not delete visitor history.');}
 };
 checkLogin();
 setInterval(()=>{if(!dashboard.classList.contains('hidden'))loadVisitors();},5000);
@@ -579,24 +611,42 @@ app.post('/api/admin/logout', requireAdmin, (req, res) => {
   res.json({ success: true });
 });
 
-app.get('/api/admin/visitors', requireAdmin, (req, res) => {
-  const now = Date.now();
+app.get('/api/admin/visitors', requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        visit_date::text AS "visitDate",
+        first_seen AS "firstSeen",
+        last_seen AS "lastSeen",
+        section,
+        (last_seen >= NOW() - INTERVAL '45 seconds') AS online
+      FROM visitor_daily
+      WHERE visit_date >= CURRENT_DATE - INTERVAL '29 days'
+      ORDER BY last_seen DESC
+    `);
 
-  for (const [id, visitor] of visitors) {
-    if (now - visitor.lastSeen > 45000) visitors.delete(id);
+    const history = result.rows;
+    const visitors = history.filter(v => v.online);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ count: visitors.length, visitors, history });
+  } catch (error) {
+    console.error('Admin visitor history error:', error.message);
+    res.status(500).json({ error: 'Could not load visitor history.' });
   }
-
-  res.setHeader('Cache-Control', 'no-store');
-  res.json({
-    count: visitors.size,
-    visitors: Array.from(visitors.values()).map(v => ({
-      section: v.section,
-      lastSeen: v.lastSeen
-    }))
-  });
 });
 
-app.post('/api/visitor/heartbeat', (req, res) => {
+app.post('/api/admin/visitors/delete', requireAdmin, async (req, res) => {
+  try {
+    await pool.query('DELETE FROM visitor_daily');
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Visitor history deletion error:', error.message);
+    res.status(500).json({ error: 'Could not delete visitor history.' });
+  }
+});
+
+app.post('/api/visitor/heartbeat', async (req, res) => {
   const { visitorId, section } = req.body || {};
   const allowedSections = ['Home', 'Chat', 'Images', 'Videos'];
 
@@ -606,12 +656,24 @@ app.post('/api/visitor/heartbeat', (req, res) => {
     return res.status(400).json({ error: 'Invalid visitor activity.' });
   }
 
-  visitors.set(visitorId, {
-    section,
-    lastSeen: Date.now()
-  });
+  try {
+    const anonymousId = crypto.createHash('sha256')
+      .update(visitorId)
+      .digest('hex');
 
-  res.json({ success: true });
+    await pool.query(`
+      INSERT INTO visitor_daily
+        (visitor_id, visit_date, first_seen, last_seen, section)
+      VALUES ($1, CURRENT_DATE, NOW(), NOW(), $2)
+      ON CONFLICT (visitor_id, visit_date)
+      DO UPDATE SET last_seen = NOW(), section = EXCLUDED.section
+    `, [anonymousId, section]);
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Visitor heartbeat error:', error.message);
+    res.status(500).json({ error: 'Could not save visitor activity.' });
+  }
 });
 
 console.log('Cloudflare settings:', {
@@ -621,7 +683,44 @@ console.log('Cloudflare settings:', {
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-  console.log('RS GERA AI running on port ' + PORT);
-});
+async function startServer() {
+  if (process.env.DATABASE_URL === undefined) {
+    throw new Error('Missing DATABASE_URL');
+  }
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS visitor_daily (
+      visitor_id TEXT NOT NULL,
+      visit_date DATE NOT NULL,
+      first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      section TEXT NOT NULL,
+      PRIMARY KEY (visitor_id, visit_date)
+    )
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS visitor_daily_last_seen_idx
+    ON visitor_daily(last_seen)
+  `);
+
+  await pool.query(`
+    DELETE FROM visitor_daily
+    WHERE visit_date < CURRENT_DATE - INTERVAL '29 days'
+  `);
+
+  setInterval(() => {
+    pool.query(
+      "DELETE FROM visitor_daily WHERE visit_date < CURRENT_DATE - INTERVAL '29 days'"
+    ).catch(error => console.error('Visitor cleanup error:', error.message));
+  }, 60 * 60 * 1000);
+
+  app.listen(PORT, () => {
+    console.log('RS GERA AI running on port ' + PORT);
+  });
+}
+
+startServer().catch(error => {
+  console.error('Server startup failed:', error.message);
+  process.exit(1);
+});
