@@ -331,11 +331,14 @@ app.post('/api/chat', async (req, res) => {
 });
 
 
-// RS GERA AI - VOICE TRANSCRIPTION
+// RS GERA AI - CLOUDFLARE VOICE TRANSCRIPTION
 app.post('/api/transcribe', async (req, res) => {
   try {
-    if (!process.env.OPENAI_API_KEY) {
-      return res.status(503).json({ error: 'Voice recording requires OpenAI to be configured.' });
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+
+    if (!accountId || !apiToken) {
+      return res.status(503).json({ error: 'Voice recording service is not configured.' });
     }
 
     const audio = req.body.audio;
@@ -348,20 +351,14 @@ app.post('/api/transcribe', async (req, res) => {
       return res.status(400).json({ error: 'Invalid audio recording.' });
     }
 
-    const mime = match[1].split(';')[0].trim().toLowerCase();
-    const allowed = {
-      'audio/webm': 'webm',
-      'audio/ogg': 'ogg',
-      'audio/mp4': 'mp4',
-      'audio/mpeg': 'mp3',
-      'audio/mp3': 'mp3',
-      'audio/wav': 'wav',
-      'audio/x-wav': 'wav',
-      'audio/mp4a-latm': 'm4a',
-      'audio/m4a': 'm4a'
-    };
+    const mime = match[1].trim().toLowerCase();
+    const allowed = [
+      'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg',
+      'audio/mp3', 'audio/wav', 'audio/x-wav',
+      'audio/mp4a-latm', 'audio/m4a'
+    ];
 
-    if (!allowed[mime]) {
+    if (!allowed.includes(mime)) {
       return res.status(400).json({ error: 'This audio format is not supported.' });
     }
 
@@ -370,34 +367,45 @@ app.post('/api/transcribe', async (req, res) => {
       return res.status(400).json({ error: 'Recording must be smaller than 8 MB.' });
     }
 
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-    const file = new File(
-      [buffer],
-      audio.name || `recording.${allowed[mime]}`,
-      { type: mime }
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/openai/whisper`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiToken}`,
+          'Content-Type': mime
+        },
+        body: buffer
+      }
     );
 
-    const result = await client.audio.transcriptions.create({
-      file,
-      model: 'gpt-transcribe'
-    });
+    const result = await response.json();
 
-    if (!result.text || !result.text.trim()) {
+    if (!response.ok || result.success === false) {
+      console.error('Cloudflare transcription failed:', result.errors || response.status);
+      return res.status(502).json({ error: 'Could not transcribe the recording. Please try again.' });
+    }
+
+    const transcript = result.result?.text || result.text || '';
+    if (!transcript.trim()) {
       return res.status(400).json({ error: 'No speech was detected. Please try again.' });
     }
 
-    return res.json({ text: result.text.trim() });
+    return res.json({ text: transcript.trim() });
   } catch (error) {
-    console.error('Voice transcription failed:', error.message);
+    console.error('Cloudflare transcription failed:', error.message);
     return res.status(500).json({ error: 'Could not transcribe the recording. Please try again.' });
   }
 });
 
-// RS GERA AI - OPTIONAL SPOKEN ANSWERS
+// RS GERA AI - CLOUDFLARE SPOKEN ANSWERS
 app.post('/api/voice', async (req, res) => {
   try {
-    if (!process.env.OPENAI_API_KEY) {
-      return res.status(503).json({ error: 'Voice playback requires OpenAI to be configured.' });
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+
+    if (!accountId || !apiToken) {
+      return res.status(503).json({ error: 'Voice playback service is not configured.' });
     }
 
     const input = typeof req.body.text === 'string' ? req.body.text.trim() : '';
@@ -409,27 +417,61 @@ app.post('/api/voice', async (req, res) => {
       return res.status(400).json({ error: 'This answer is too long for voice playback.' });
     }
 
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-    const speech = await client.audio.speech.create({
-      model: 'gpt-4o-mini-tts',
-      voice: 'coral',
-      input,
-      instructions: 'Speak naturally and warmly in a clear, friendly feminine-sounding voice.',
-      response_format: 'mp3'
-    });
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/deepgram/aura-1`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          text: input,
+          speaker: 'asteria',
+          encoding: 'mp3'
+        })
+      }
+    );
 
-    const audioBuffer = Buffer.from(await speech.arrayBuffer());
+    const contentType = response.headers.get('content-type') || '';
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('Cloudflare voice generation failed:', response.status, errorText.slice(0, 500));
+      return res.status(502).json({ error: 'Could not generate spoken audio. Please try again.' });
+    }
+
+    let audioBuffer;
+
+    if (contentType.includes('application/json')) {
+      const result = await response.json();
+      const audioBase64 = result.result?.audio || result.result;
+
+      if (typeof audioBase64 !== 'string') {
+        console.error('Cloudflare voice response did not contain audio.');
+        return res.status(502).json({ error: 'Could not generate spoken audio. Please try again.' });
+      }
+
+      audioBuffer = Buffer.from(audioBase64, 'base64');
+    } else {
+      audioBuffer = Buffer.from(await response.arrayBuffer());
+    }
+
+    if (!audioBuffer.length) {
+      return res.status(502).json({ error: 'Could not generate spoken audio. Please try again.' });
+    }
+
     res.set('Content-Type', 'audio/mpeg');
     res.set('Content-Length', String(audioBuffer.length));
     res.set('Cache-Control', 'no-store');
     return res.send(audioBuffer);
   } catch (error) {
-    console.error('Voice generation failed:', error.message);
+    console.error('Cloudflare voice generation failed:', error.message);
     return res.status(500).json({ error: 'Could not generate spoken audio. Please try again.' });
   }
 });
 
- // RS GERA AI - FAL.AI IMAGE & VIDEO
+// RS GERA AI - FAL.AI IMAGE & VIDEO
  // =====================================
 
 async function generateWithFal(model, input) {

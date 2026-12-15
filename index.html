@@ -377,77 +377,137 @@ async function handleChatFiles(event){
  document.getElementById(id).addEventListener('change',handleChatFiles);
 });
 function playAssistantVoice(text,button){
- const synth=window.speechSynthesis;
-
  if(!text)return;
 
+ const synth=window.speechSynthesis;
+
+ if(window.currentAssistantVoiceButton){
+  const same=window.currentAssistantVoiceButton===button;
+
+  if(window.currentAssistantAudio){
+   window.currentAssistantAudio.pause();
+   window.currentAssistantAudio=null;
+  }
+
+  if(window.currentAssistantAudioUrl){
+   URL.revokeObjectURL(window.currentAssistantAudioUrl);
+   window.currentAssistantAudioUrl=null;
+  }
+
+  if(synth)synth.cancel();
+
+  window.currentAssistantVoiceButton.textContent='🔊 Listen';
+  window.currentAssistantVoiceButton=null;
+  window.currentAssistantUtterance=null;
+
+  if(same)return;
+ }
+
+ async function cloudflareVoice(){
+  if(window.currentAssistantVoiceButton!==button)return;
+  button.textContent='⏳ Loading';
+
+  try{
+   const response=await fetch(API_BASE+'/api/voice',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({text})
+   });
+
+   if(!response.ok){
+    let message='Voice service returned an error.';
+    try{
+     const data=await response.json();
+     if(data.error)message=data.error;
+    }catch(error){}
+    throw new Error(message);
+   }
+
+   const blob=await response.blob();
+
+   if(window.currentAssistantVoiceButton!==button)return;
+   if(!blob.size)throw new Error('No audio received.');
+
+   const url=URL.createObjectURL(blob);
+   const audio=new Audio(url);
+   window.currentAssistantAudioUrl=url;
+   window.currentAssistantAudio=audio;
+   button.textContent='⏹ Stop';
+
+   const cleanup=()=>{
+    if(window.currentAssistantAudio!==audio)return;
+    audio.pause();
+    window.currentAssistantAudio=null;
+    window.currentAssistantAudioUrl=null;
+    URL.revokeObjectURL(url);
+    window.currentAssistantVoiceButton=null;
+    button.textContent='🔊 Listen';
+   };
+
+   audio.onended=cleanup;
+   audio.onerror=()=>{
+    cleanup();
+    addMessage('Voice playback failed. Please try again.','assistant');
+   };
+
+   await audio.play();
+  }catch(error){
+   if(window.currentAssistantVoiceButton===button){
+    window.currentAssistantVoiceButton=null;
+    button.textContent='🔊 Listen';
+    addMessage('Cloudflare voice playback failed: '+error.message,'assistant');
+   }
+  }
+ }
+
+ window.currentAssistantVoiceButton=button;
+
  if(!synth || !window.SpeechSynthesisUtterance){
-  addMessage('Browser voice playback is not supported on this device.','assistant');
+  cloudflareVoice();
   return;
  }
 
- if(window.currentAssistantAudio){
-  window.currentAssistantAudio.pause();
-  window.currentAssistantAudio=null;
- }
-
- if(window.currentAssistantVoiceButton){
-  const previousButton=window.currentAssistantVoiceButton;
-  const sameButton=previousButton===button;
-
-  synth.cancel();
-  previousButton.disabled=false;
-  previousButton.textContent='🔊 Listen';
-  window.currentAssistantVoiceButton=null;
-  window.currentAssistantUtterance=null;
-
-  if(sameButton)return;
- }
-
- const utterance=new SpeechSynthesisUtterance(text);
- utterance.lang='en-US';
- utterance.rate=1;
- utterance.pitch=1;
-
- const voices=synth.getVoices();
- const preferredVoice=voices.find(voice=>voice.lang==='en-US' && /female|samantha|zira|aria/i.test(voice.name))
-  || voices.find(voice=>voice.lang==='en-US')
-  || voices.find(voice=>voice.lang.startsWith('en'));
-
- if(preferredVoice)utterance.voice=preferredVoice;
-
- window.currentAssistantVoiceButton=button;
- window.currentAssistantUtterance=utterance;
- button.disabled=false;
- button.textContent='⏹ Stop';
-
- utterance.onend=()=>{
-  if(window.currentAssistantUtterance!==utterance)return;
-  button.textContent='🔊 Listen';
-  window.currentAssistantVoiceButton=null;
-  window.currentAssistantUtterance=null;
- };
-
- utterance.onerror=(event)=>{
-  if(window.currentAssistantUtterance!==utterance)return;
-  button.textContent='🔊 Listen';
-  window.currentAssistantVoiceButton=null;
-  window.currentAssistantUtterance=null;
-
-  if(event.error!=='canceled' && event.error!=='interrupted'){
-   addMessage('Browser voice playback failed. Please check your device text-to-speech settings.','assistant');
-  }
- };
-
  try{
+  const utterance=new SpeechSynthesisUtterance(text);
+  utterance.lang='en-US';
+  utterance.rate=1;
+  utterance.pitch=1;
+
+  const voices=synth.getVoices();
+  const preferred=voices.find(v=>v.lang==='en-US' && /female|samantha|zira|aria/i.test(v.name))
+   || voices.find(v=>v.lang==='en-US')
+   || voices.find(v=>v.lang.startsWith('en'));
+
+  if(preferred)utterance.voice=preferred;
+
+  window.currentAssistantUtterance=utterance;
+  button.textContent='⏹ Stop';
+
+  utterance.onend=()=>{
+   if(window.currentAssistantUtterance!==utterance)return;
+   window.currentAssistantVoiceButton=null;
+   window.currentAssistantUtterance=null;
+   button.textContent='🔊 Listen';
+  };
+
+  utterance.onerror=(event)=>{
+   if(window.currentAssistantUtterance!==utterance)return;
+   window.currentAssistantUtterance=null;
+   window.currentAssistantVoiceButton=null;
+   button.textContent='🔊 Listen';
+
+   if(event.error!=='canceled' && event.error!=='interrupted'){
+    window.currentAssistantVoiceButton=button;
+    cloudflareVoice();
+   }
+  };
+
   synth.speak(utterance);
  }catch(error){
-  button.textContent='🔊 Listen';
-  window.currentAssistantVoiceButton=null;
-  window.currentAssistantUtterance=null;
-  addMessage('Browser voice playback error: '+error.message,'assistant');
+  cloudflareVoice();
  }
 }
+
 
 async function sendChat(){
  const input=document.getElementById('chatInput');
@@ -606,60 +666,174 @@ avatarUpload.addEventListener('change', function(){
 });
 
 let voiceRecognition=null;
+let voiceRecorder=null;
+let voiceStream=null;
+let voiceChunks=[];
+
+async function startCloudflareRecording(button){
+ if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){
+  addMessage('Audio recording is not supported by this browser.','assistant');
+  return;
+ }
+
+ try{
+  voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
+
+  const types=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'];
+  const mimeType=typeof MediaRecorder.isTypeSupported==='function'
+   ? types.find(type=>MediaRecorder.isTypeSupported(type))
+   : '';
+
+  voiceChunks=[];
+  voiceRecorder=mimeType
+   ? new MediaRecorder(voiceStream,{mimeType})
+   : new MediaRecorder(voiceStream);
+
+  const recordedMime=(voiceRecorder.mimeType || '').split(';')[0].toLowerCase();
+  if(!['audio/webm','audio/ogg','audio/mp4'].includes(recordedMime)){
+   voiceRecorder=null;
+   throw new Error('This browser does not support a compatible audio format.');
+  }
+
+  voiceRecorder.ondataavailable=event=>{
+   if(event.data && event.data.size)voiceChunks.push(event.data);
+  };
+
+  voiceRecorder.onstop=async()=>{
+   const recorder=voiceRecorder;
+   const blob=new Blob(voiceChunks,{type:recorder.mimeType});
+   voiceChunks=[];
+   voiceRecorder=null;
+
+   if(voiceStream){
+    voiceStream.getTracks().forEach(track=>track.stop());
+    voiceStream=null;
+   }
+
+   button.disabled=true;
+   button.textContent='⏳ Processing';
+
+   try{
+    if(!blob.size)throw new Error('No recording was received.');
+
+    const reader=new FileReader();
+    const audioData=await new Promise((resolve,reject)=>{
+     reader.onload=()=>resolve(reader.result);
+     reader.onerror=()=>reject(new Error('Could not read the recording.'));
+     reader.readAsDataURL(blob);
+    });
+
+    const response=await fetch(API_BASE+'/api/transcribe',{
+     method:'POST',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({audio:{data:audioData}})
+    });
+
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error || 'Transcription failed.');
+
+    const transcript=(result.text || '').trim();
+    if(!transcript)throw new Error('No speech was detected. Please try again.');
+
+    document.getElementById('chatInput').value=transcript;
+    await sendChat();
+   }catch(error){
+    addMessage('Voice transcription error: '+error.message,'assistant');
+   }finally{
+    button.disabled=false;
+    button.textContent='🎙️';
+   }
+  };
+
+  voiceRecorder.onerror=()=>{
+   if(voiceStream){
+    voiceStream.getTracks().forEach(track=>track.stop());
+    voiceStream=null;
+   }
+   voiceRecorder=null;
+   button.disabled=false;
+   button.textContent='🎙️';
+   addMessage('Audio recording failed. Please try again.','assistant');
+  };
+
+  voiceRecorder.start();
+  button.textContent='⏹ Stop';
+ }catch(error){
+  if(voiceStream){
+   voiceStream.getTracks().forEach(track=>track.stop());
+   voiceStream=null;
+  }
+  voiceRecorder=null;
+  button.disabled=false;
+  button.textContent='🎙️';
+  addMessage('Could not start recording: '+error.message,'assistant');
+ }
+}
 
 function toggleVoiceRecording(){
  const button=document.getElementById('recordButton');
  const SpeechRecognition=window.SpeechRecognition || window.webkitSpeechRecognition;
-
- if(!SpeechRecognition){
-  addMessage('Voice recognition is not supported by this browser. Please try Google Chrome.','assistant');
-  return;
- }
 
  if(voiceRecognition){
   voiceRecognition.stop();
   return;
  }
 
- try{
-  voiceRecognition=new SpeechRecognition();
-  voiceRecognition.lang='en-US';
-  voiceRecognition.continuous=false;
-  voiceRecognition.interimResults=false;
-
-  voiceRecognition.onstart=()=>{
-   button.textContent='⏹ Stop';
-  };
-
-  voiceRecognition.onresult=async(event)=>{
-   const transcript=event.results[0][0].transcript.trim();
-   if(!transcript){
-    addMessage('No speech was detected. Please try again.','assistant');
-    return;
-   }
-   document.getElementById('chatInput').value=transcript;
-   await sendChat();
-  };
-
-  voiceRecognition.onerror=(event)=>{
-   if(event.error!=='aborted'){
-    addMessage('Voice recognition error: '+event.error,'assistant');
-   }
-  };
-
-  voiceRecognition.onend=()=>{
-   voiceRecognition=null;
-   button.disabled=false;
-   button.textContent='🎙️';
-  };
-
-  voiceRecognition.start();
- }catch(error){
-  voiceRecognition=null;
-  button.disabled=false;
-  button.textContent='🎙️';
-  addMessage('Voice recognition error: '+error.message,'assistant');
+ if(voiceRecorder){
+  voiceRecorder.stop();
+  return;
  }
+
+ if(SpeechRecognition){
+  try{
+   voiceRecognition=new SpeechRecognition();
+   voiceRecognition.lang='en-US';
+   voiceRecognition.continuous=false;
+   voiceRecognition.interimResults=false;
+
+   voiceRecognition.onstart=()=>{
+    button.textContent='⏹ Stop';
+   };
+
+   voiceRecognition.onresult=async(event)=>{
+    const transcript=event.results[0][0].transcript.trim();
+    if(!transcript){
+     addMessage('No speech was detected. Please try again.','assistant');
+     return;
+    }
+    document.getElementById('chatInput').value=transcript;
+    await sendChat();
+   };
+
+   let recognitionFallbackStarted=false;
+
+   voiceRecognition.onerror=(event)=>{
+    if(event.error!=='aborted' && !recognitionFallbackStarted){
+     recognitionFallbackStarted=true;
+     voiceRecognition=null;
+     addMessage('Browser voice recognition failed. Trying audio recording instead.','assistant');
+     startCloudflareRecording(button);
+    }
+   };
+
+   voiceRecognition.onend=()=>{
+    voiceRecognition=null;
+    if(!recognitionFallbackStarted){
+     button.disabled=false;
+     button.textContent='🎙️';
+    }
+   };
+
+   voiceRecognition.start();
+  }catch(error){
+   voiceRecognition=null;
+   addMessage('Browser voice recognition is unavailable. Using audio recording instead.','assistant');
+   startCloudflareRecording(button);
+  }
+  return;
+ }
+
+ startCloudflareRecording(button);
 }
 </script>
 </body>
