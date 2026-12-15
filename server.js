@@ -532,7 +532,7 @@ async function generateWithFal(model, input) {
 // IMAGE GENERATION - CLOUDFLARE
 app.post('/api/generate-image', async (req, res) => {
   try {
-    const { prompt, format } = req.body;
+    const { prompt, format, resolution } = req.body;
 
     if (!prompt || typeof prompt !== 'string' || prompt.length > 2048) {
       return res.status(400).json({ error: 'Enter a valid image prompt (maximum 2048 characters).' });
@@ -545,17 +545,22 @@ app.post('/api/generate-image', async (req, res) => {
       throw new Error('Cloudflare is not configured. Check the Render environment variables.');
     }
 
+    const imageSize = ({"1K":1024,"2K":1536,"4K":1920})[resolution] || 1024;
+    const form = new FormData();
+    form.append("prompt", prompt);
+    form.append("width", String(imageSize));
+    form.append("height", String(imageSize));
+
     const response = await fetch(
       'https://api.cloudflare.com/client/v4/accounts/' +
       process.env.CLOUDFLARE_ACCOUNT_ID +
-      '/ai/run/@cf/black-forest-labs/flux-1-schnell',
+      '/ai/run/@cf/black-forest-labs/flux-2-klein-4b',
       {
         method: 'POST',
         headers: {
           'Authorization': 'Bearer ' + process.env.CLOUDFLARE_API_TOKEN,
-          'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ prompt, steps: 8 })
+        body: form
       }
     );
 
