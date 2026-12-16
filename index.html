@@ -28,7 +28,9 @@ textarea{min-height:100px;resize:vertical}
 #chat.panel.active{display:flex;flex-direction:column}
 #messages{height:calc(100dvh - 260px);min-height:180px;overflow-y:auto;background:#111827;border-radius:12px;padding:12px;margin-bottom:10px}
 #chat .row{position:fixed;left:0;right:0;bottom:0;background:#080d1b;padding:10px 12px;flex-shrink:0;z-index:1000;box-sizing:border-box}
-#chat .row#chatComposer{position:fixed;left:12px;right:12px;bottom:12px;max-width:776px;margin:auto;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#202127;border:1px solid #41434b;border-radius:32px;z-index:1000;box-sizing:border-box}
+#chat .row#chatComposer{position:fixed;left:12px;right:12px;bottom:12px;max-width:776px;margin:auto;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;background:#202127;border:1px solid #41434b;border-radius:30px;z-index:1000;box-sizing:border-box}
+#chatComposer #attachmentPreview{display:none;flex-wrap:wrap;gap:8px;width:100%;max-height:150px;overflow-y:auto;box-sizing:border-box}
+#chatComposer #composerControls{display:flex;align-items:center;gap:8px;width:100%}
 #chatComposer #chatInput{flex:1;min-width:0;width:auto;margin:0;padding:12px 6px;background:transparent;border:0;border-radius:0;color:white;font-size:16px;outline:none}
 #chatComposer #chatInput::placeholder{color:#a1a1aa}
 #chatComposer #attachButton{flex:0 0 40px;width:40px;height:40px;padding:0;border-radius:50%;background:transparent;color:white;font-size:29px;font-weight:400}
@@ -93,12 +95,13 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <section id="chat" class="panel active">
 <h2>Chat with RS GERA AI</h2>
 <div id="messages"></div>
-<div id="attachmentPreview"></div>
 <div class="row" id="chatComposer">
+<div id="attachmentPreview"></div>
+<div id="composerControls">
 <button type="button" id="attachButton" onclick="toggleAttachments()">+</button>
-
 <input id="chatInput" placeholder="Ask me anything...">
 <button type="button" id="sendButton" onclick="sendChat()" aria-label="Send message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+</div>
 </div>
 <div id="attachmentMenu" hidden>
 <button type="button" onclick="document.getElementById('cameraInput').click()">Camera</button>
@@ -342,22 +345,30 @@ function toggleAttachments(){
 function renderAttachmentPreviews(){
  const box=document.getElementById('attachmentPreview');
  box.replaceChildren();
+ box.style.display=chatAttachments.length?'flex':'none';
+
  chatAttachments.forEach((file,index)=>{
-  const item=document.createElement('span');
-  item.style.cssText='display:inline-flex;align-items:center;gap:6px;background:#263449;padding:6px 8px;border-radius:9px;margin:4px;color:white;font-size:12px';
+  const item=document.createElement('div');
+  item.style.cssText='position:relative;display:flex;align-items:center;justify-content:center;width:76px;height:76px;flex:0 0 76px;background:#263449;border-radius:10px;overflow:hidden;color:white;font-size:10px';
+
   if(file.type && file.type.startsWith('image/')){
    const img=document.createElement('img');
    img.src=file.data;
    img.alt=file.name;
-   img.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:7px';
+   img.style.cssText='width:100%;height:100%;object-fit:cover';
    item.appendChild(img);
+  }else{
+   const label=document.createElement('span');
+   label.textContent=file.name;
+   label.style.cssText='padding:5px;overflow-wrap:anywhere;text-align:center';
+   item.appendChild(label);
   }
-  const label=document.createElement('span');
-  label.textContent=file.name;
-  item.appendChild(label);
+
   const remove=document.createElement('button');
   remove.type='button';
   remove.textContent='×';
+  remove.setAttribute('aria-label','Remove '+file.name);
+  remove.style.cssText='position:absolute;top:3px;right:3px;width:23px;height:23px;padding:0;border:0;border-radius:50%;background:#111827;color:white;font-size:17px;line-height:23px';
   remove.onclick=()=>{
    chatAttachments.splice(index,1);
    renderAttachmentPreviews();
@@ -366,7 +377,6 @@ function renderAttachmentPreviews(){
   box.appendChild(item);
  });
 }
-
 async function handleChatFiles(event){
  const files=Array.from(event.target.files||[]);
  for(const file of files){
