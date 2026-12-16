@@ -289,13 +289,32 @@ function renderChatMarkdown(text, container){
  }
 }
 
-function addMessage(text,who,historyEntry=null){
+function addMessage(text,who,historyEntry=null,attachments=[]){
  const d=document.createElement('div');
  d.className='message '+who;
  const content=document.createElement('div');
  content.className='message-content';
  if(who==='assistant')renderChatMarkdown(text,content);
- else content.textContent=text;
+ else {
+  attachments.forEach(file=>{
+   if(file.type && file.type.startsWith('image/')){
+    const img=document.createElement('img');
+    img.src=file.data;
+    img.alt=file.name || 'Uploaded image';
+    img.style.cssText='display:block;max-width:100%;max-height:240px;width:auto;height:auto;object-fit:contain;border-radius:10px;margin:4px 0 8px';
+    content.appendChild(img);
+   }else{
+    const label=document.createElement('div');
+    label.textContent='📎 '+file.name;
+    content.appendChild(label);
+   }
+  });
+  if(text){
+   const messageText=document.createElement('div');
+   messageText.textContent=text;
+   content.appendChild(messageText);
+  }
+ }
  d.appendChild(content);
 
 
@@ -325,8 +344,17 @@ function renderAttachmentPreviews(){
  box.replaceChildren();
  chatAttachments.forEach((file,index)=>{
   const item=document.createElement('span');
-  item.style.cssText='display:inline-flex;align-items:center;gap:6px;background:#263449;padding:7px 10px;border-radius:9px;margin:4px;color:white;font-size:13px';
-  item.textContent=file.name;
+  item.style.cssText='display:inline-flex;align-items:center;gap:6px;background:#263449;padding:6px 8px;border-radius:9px;margin:4px;color:white;font-size:12px';
+  if(file.type && file.type.startsWith('image/')){
+   const img=document.createElement('img');
+   img.src=file.data;
+   img.alt=file.name;
+   img.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:7px';
+   item.appendChild(img);
+  }
+  const label=document.createElement('span');
+  label.textContent=file.name;
+  item.appendChild(label);
   const remove=document.createElement('button');
   remove.type='button';
   remove.textContent='×';
@@ -388,7 +416,7 @@ async function sendChat(){
 
  const attachments=chatAttachments.slice();
  input.value='';
- addMessage(text || 'Attachments: '+attachments.map(f=>f.name).join(', '),'user');
+ addMessage(text,'user',null,attachments);
 
  if(text || attachments.length)history.push({role:'user',content:text || 'Please inspect these attachments.'});
 
