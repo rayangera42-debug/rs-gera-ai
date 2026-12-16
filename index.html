@@ -28,6 +28,14 @@ textarea{min-height:100px;resize:vertical}
 #chat.panel.active{display:flex;flex-direction:column}
 #messages{height:calc(100dvh - 260px);min-height:180px;overflow-y:auto;background:#111827;border-radius:12px;padding:12px;margin-bottom:10px}
 #chat .row{position:fixed;left:0;right:0;bottom:0;background:#080d1b;padding:10px 12px;flex-shrink:0;z-index:1000;box-sizing:border-box}
+#chat .row#chatComposer{position:fixed;left:12px;right:12px;bottom:12px;max-width:776px;margin:auto;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#202127;border:1px solid #41434b;border-radius:32px;z-index:1000;box-sizing:border-box}
+#chatComposer #chatInput{flex:1;min-width:0;width:auto;margin:0;padding:12px 6px;background:transparent;border:0;border-radius:0;color:white;font-size:16px;outline:none}
+#chatComposer #chatInput::placeholder{color:#a1a1aa}
+#chatComposer #attachButton{flex:0 0 40px;width:40px;height:40px;padding:0;border-radius:50%;background:transparent;color:white;font-size:29px;font-weight:400}
+#chatComposer #sendButton{flex:0 0 46px;width:46px;height:46px;padding:0;border-radius:50%;background:#0284ff;color:white;display:flex;align-items:center;justify-content:center}
+#chatComposer #sendButton svg{width:25px;height:25px;display:block}
+#messages{padding-bottom:90px}
+
 .message{padding:11px;margin:8px 0;border-radius:12px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}
 .message-time{display:block;text-align:right;font-size:11px;line-height:1;margin-top:6px;opacity:.7}
 
@@ -85,7 +93,7 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <button type="button" id="attachButton" onclick="toggleAttachments()">+</button>
 
 <input id="chatInput" placeholder="Ask me anything...">
-<button type="button" onclick="sendChat()">Send</button>
+<button type="button" id="sendButton" onclick="sendChat()" aria-label="Send message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
 </div>
 <div id="attachmentMenu" hidden>
 <button type="button" onclick="document.getElementById('cameraInput').click()">Camera</button>
