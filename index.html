@@ -89,7 +89,7 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <nav>
 <button class="active" onclick="showPanel('chat',this)">Chat</button>
 <button onclick="showPanel('image',this)">Images</button>
-<button onclick="showPanel('video',this)">Videos</button>
+<button onclick="showPanel('info',this)">Info</button>
 </nav>
 <main>
 <section id="chat" class="panel active">
@@ -140,19 +140,28 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <div id="imageStatus" class="status"></div>
 <div id="imageResult" class="result"></div>
 </section>
-<section id="video" class="panel">
-<h2>AI Video Generator</h2>
-<textarea id="videoPrompt" placeholder="Describe the video you want..."></textarea>
-<label>Video quality</label>
-<select id="videoQuality">
-<option value="720p">720p</option>
-<option value="1080p" selected>1080p</option>
-<option value="1440p">1440p</option>
-<option value="2160p">4K</option>
-</select>
-<button class="action" onclick="generateVideo()">Generate Video</button>
-<div id="videoStatus" class="status"></div>
-<div id="videoResult" class="result"></div>
+<section id="info" class="panel">
+<h2>About RS GERA AI</h2>
+<p>Welcome to RS GERA AI — your AI assistant for everyday questions, creativity, photos and productivity.</p>
+
+<h3>Chat and Photo Answers</h3>
+<p>Ask questions, upload photos, and attach supported files to get explanations, answers and useful guidance.</p>
+
+<h3>AI Image Generator</h3>
+<p>Create images from text descriptions. Choose an image style, resolution and file format.</p>
+
+<h3>Voice Features</h3>
+<p>Use voice input to communicate and listen to supported AI responses.</p>
+
+<h3>How to Use RS GERA AI</h3>
+<ul>
+<li>Open Chat to ask questions or attach photos and files.</li>
+<li>Open Images to describe and generate an image.</li>
+<li>Choose the image style, resolution and format before generating.</li>
+<li>Use your profile circle to set your profile picture.</li>
+</ul>
+
+<p>RS GERA AI is continuously being improved. Always review important information before acting on it.</p>
 </section>
 </main>
 
@@ -185,14 +194,14 @@ function showPanel(id,btn){
  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
  btn.classList.add('active');
 
- const sections = {chat:'Chat', image:'Images', video:'Videos'};
+ const sections = {chat:'Chat', image:'Images', info:'Info'};
  sendVisitorHeartbeat(sections[id] || 'Home');
 }
 
 sendVisitorHeartbeat('Chat');
 setInterval(() => {
  const activePanel = document.querySelector('.panel.active');
- const sections = {chat:'Chat', image:'Images', video:'Videos'};
+ const sections = {chat:'Chat', image:'Images', info:'Info'};
  sendVisitorHeartbeat(activePanel ? (sections[activePanel.id] || 'Home') : 'Home');
 }, 15000);
 
@@ -472,8 +481,9 @@ async function generateImage(){
    method:'POST',
    headers:{'Content-Type':'application/json'},
    body:JSON.stringify({
-    prompt:prompt+', '+document.getElementById('imageStyle').value+' style',
-resolution:document.getElementById('imageSize').value,
+    prompt:prompt,
+    style:document.getElementById('imageStyle').value,
+    resolution:document.getElementById('imageSize').value,
     format:document.getElementById('imageFormat').value   })
   });
   const data=await r.json();

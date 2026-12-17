@@ -725,11 +725,22 @@ async function generateWithFal(model, input) {
 // IMAGE GENERATION - CLOUDFLARE
 app.post('/api/generate-image', async (req, res) => {
   try {
-    const { prompt, format, resolution } = req.body;
+    const { prompt, format, resolution, style } = req.body;
 
     if (!prompt || typeof prompt !== 'string' || prompt.length > 2048) {
       return res.status(400).json({ error: 'Enter a valid image prompt (maximum 2048 characters).' });
     }
+
+    const styleInstructions = {
+      photorealistic: "Photorealistic professional photography, realistic skin, natural textures, accurate anatomy, lifelike lighting and professional composition.",
+      cartoon: "High-quality cartoon illustration with expressive characters and clean shapes.",
+      anime: "Detailed anime illustration with expressive features and polished artwork.",
+      cinematic: "Cinematic composition, dramatic lighting, atmospheric depth and film colour grading.",
+      "3d": "High-quality 3D rendering, realistic materials, detailed textures and accurate lighting.",
+      "black-white": "Professional black and white photography with rich contrast and detailed shadows."
+    };
+    const selectedStyle = styleInstructions[style] || styleInstructions.photorealistic;
+    const enhancedPrompt = prompt.trim() + ". " + selectedStyle;
 
     const allowedFormats = ['jpeg', 'png', 'webp'];
     const outputFormat = allowedFormats.includes(format) ? format : 'jpeg';
@@ -740,14 +751,15 @@ app.post('/api/generate-image', async (req, res) => {
 
     const imageSize = ({"1K":1024,"2K":1536,"4K":1920})[resolution] || 1024;
     const form = new FormData();
-    form.append("prompt", prompt);
+    form.append("prompt", enhancedPrompt);
+    form.append("steps", "25");
     form.append("width", String(imageSize));
     form.append("height", String(imageSize));
 
     const response = await fetch(
       'https://api.cloudflare.com/client/v4/accounts/' +
       process.env.CLOUDFLARE_ACCOUNT_ID +
-      '/ai/run/@cf/black-forest-labs/flux-2-klein-4b',
+      '/ai/run/@cf/black-forest-labs/flux-2-dev',
       {
         method: 'POST',
         headers: {
@@ -1091,7 +1103,7 @@ app.post('/api/admin/visitors/delete', requireAdmin, async (req, res) => {
 
 app.post('/api/visitor/heartbeat', async (req, res) => {
   const { visitorId, section } = req.body || {};
-  const allowedSections = ['Home', 'Chat', 'Images', 'Videos'];
+  const allowedSections = ['Home', 'Chat', 'Images', 'Info'];
 
   if (typeof visitorId !== 'string' ||
       !/^[a-zA-Z0-9-]{16,80}$/.test(visitorId) ||
