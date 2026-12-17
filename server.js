@@ -247,19 +247,109 @@ app.post('/api/chat', async (req, res) => {
     }
 
     if (attachments.length) {
-      if (!hasOpenAI) {
-        return res.status(400).json({
-          reply: 'Attachments require an OpenAI provider to be configured.'
-        });
+      const images = attachments.filter(a =>
+        typeof a.data === 'string' && a.data.startsWith('data:image/')
+      );
+      const otherFiles = attachments.filter(a => !images.includes(a));
+
+      if (images.length && hasGroq) {
+        try {
+          if (images.length > 3) {
+            return res.status(400).json({
+              reply: 'Groq vision supports up to 3 images per message. Please send fewer photos.'
+            });
+          }
+
+          const visionMessages = [
+            {
+              role: 'system',
+              content: SYSTEM_PROMPT +
+                '\nYou are an expert visual intelligence assistant. Carefully inspect every supplied image. Answer the user question using visible evidence and deep relevant knowledge. Identify details accurately, explain reasoning clearly, give practical expert advice when requested, and never invent unreadable or unseen details. If uncertain, say so.'
+            },
+            ...cleanMessages
+          ];
+
+          const lastUser = visionMessages.findLast(m => m.role === 'user');
+
+          if (lastUser) {
+            lastUser.content = [
+              { type: 'text', text: lastUser.content },
+              ...images.map(file => ({
+                type: 'image_url',
+                image_url: { url: file.data }
+              }))
+            ];
+          } else {
+            visionMessages.push({
+              role: 'user',
+              content: [
+                { type: 'text', text: 'Analyze these images carefully.' },
+                ...images.map(file => ({
+                  type: 'image_url',
+                  image_url: { url: file.data }
+                }))
+              ]
+            });
+          }
+
+          const response = await fetch(
+            'https://api.groq.com/openai/v1/chat/completions',
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${process.env.GROQ_API_KEY}`
+              },
+              body: JSON.stringify({
+                model: 'qwen/qwen3.8-27b',
+                messages: visionMessages,
+                max_completion_tokens: 4096
+              })
+            }
+          );
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(data.error?.message || `Groq vision failed (${response.status})`);
+          }
+
+          const reply = data.choices?.[0]?.message?.content;
+
+          if (!reply || !reply.trim()) {
+            throw new Error('Groq vision returned an empty response.');
+          }
+
+          if (!otherFiles.length) return res.json({ reply });
+
+          cleanMessages.push({ role: 'assistant', content: reply });
+        } catch (error) {
+          console.error('Groq vision failed:', error.message);
+          return res.status(502).json({
+            reply: 'Photo analysis failed: ' + error.message
+          });
+        }
       }
 
-      try {
-        const reply = await generateWithOpenAI(cleanMessages, attachments);
-        return res.json({ reply });
-      } catch (error) {
-        console.error('Attachment processing failed:', error.message);
-        return res.status(400).json({ reply: error.message });
+      if (otherFiles.length) {
+        if (!hasOpenAI) {
+          return res.status(400).json({
+            reply: 'PDF and text attachments require OpenAI. Images can be analyzed using Groq.'
+          });
+        }
+
+        try {
+          const reply = await generateWithOpenAI(cleanMessages, otherFiles);
+          return res.json({ reply });
+        } catch (error) {
+          console.error('Attachment processing failed:', error.message);
+          return res.status(400).json({ reply: error.message });
+        }
       }
+
+      return res.status(400).json({
+        reply: 'No supported image attachments found.'
+      });
     }
 
     let groqError = null;
