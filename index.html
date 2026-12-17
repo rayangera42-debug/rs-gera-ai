@@ -978,14 +978,26 @@ async function copySelectedMessage(){
 }
 
 async function shareSelectedMessage(){
- const text=getSelectedMessageText();
+ const text=String(getSelectedMessageText()||'').trim();
+ if(!text){
+  closeMessageActions();
+  alert('No message text available to share.');
+  return;
+ }
  closeMessageActions();
  if(navigator.share){
-  try{await navigator.share({title:'RS GERA AI message',text});}
-  catch(e){}
+  try{
+   await navigator.share({title:'RS GERA AI message',text:text});
+  }catch(e){
+   if(e.name!=='AbortError')alert('Sharing failed. Please try again.');
+  }
  }else{
-  try{await navigator.clipboard.writeText(text);}catch(e){}
-  alert('Message copied. Paste it into an app to share.');
+  try{
+   await navigator.clipboard.writeText(text);
+   alert('Message copied. Paste it into the app you want to share with.');
+  }catch(e){
+   alert('Sharing is not supported in this browser.');
+  }
  }
 }
 
