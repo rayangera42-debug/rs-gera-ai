@@ -1,0 +1,10 @@
+.neon
+node_modules/
+.env
+.env.*
+!.env.example
+*.before-*
+*.backup
+index-backup.html
+rsgera-check.js
+main

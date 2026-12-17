@@ -162,10 +162,10 @@ let history=[];
 
 let visitorId;
 try {
- visitorId = sessionStorage.getItem('rsGeraVisitorId');
+ visitorId = localStorage.getItem('rsGeraVisitorId');
  if (!visitorId) {
   visitorId = crypto.randomUUID();
-  sessionStorage.setItem('rsGeraVisitorId', visitorId);
+  localStorage.setItem('rsGeraVisitorId', visitorId);
  }
 } catch (error) {
  visitorId = crypto.randomUUID();
@@ -442,6 +442,7 @@ async function sendChat(){
    method:'POST',
    headers:{'Content-Type':'application/json'},
    body:JSON.stringify({
+    visitorId,
     messages:history.slice(-12),
     attachments:attachments.map(({name,type,data})=>({name,type,data}))
    })
