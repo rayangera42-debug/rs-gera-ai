@@ -44,7 +44,7 @@ textarea{min-height:100px;resize:vertical}
 
 
 .message{padding:11px;margin:8px 0;border-radius:12px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}
-.message-time{display:block;text-align:right;font-size:11px;line-height:1;margin-top:6px;opacity:.7}
+#messageActionMenu{position:fixed;z-index:3000;display:none;width:min(260px,80vw);background:#292929;color:#fff;border:1px solid #444;border-radius:18px;padding:8px;box-shadow:0 8px 30px #0009}#messageActionMenu.open{display:block}#messageActionMenu button{display:flex;align-items:center;gap:15px;width:100%;background:transparent;color:#fff;text-align:left;padding:13px 15px;border-radius:10px;font-size:16px}#messageActionMenu button:active{background:#444}#messageActionBackdrop{position:fixed;inset:0;z-index:2999;display:none;background:transparent}#messageActionBackdrop.open{display:block}.message-time{display:block;text-align:right;font-size:11px;line-height:1;margin-top:6px;opacity:.7}
 
 .user{background:#0284ff;margin-left:auto}
 .assistant{background:#263449}
@@ -180,6 +180,13 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <p>RS GERA AI is continuously being improved. Always review important information before acting on it.</p>
 </section>
 </main>
+<div id="messageActionBackdrop" onclick="closeMessageActions()"></div>
+<div id="messageActionMenu" role="menu" aria-label="Message actions">
+<button onclick="copySelectedMessage()">▢ Copy</button>
+<button onclick="shareSelectedMessage()">↗ Share</button>
+<button onclick="saveSelectedMessage()">☆ Save</button>
+<button onclick="editSelectedMessage()">✎ Edit Message</button>
+</div>
 
 <div id="drawerBackdrop" onclick="closeDrawer()"></div>
 <aside id="sideDrawer" aria-label="Navigation drawer" aria-hidden="true">
@@ -380,6 +387,35 @@ function addMessage(text,who,historyEntry=null,attachments=[]){
  d.appendChild(timestamp);
  d.dataset.messageText=text;
  d._historyEntry=historyEntry;
+
+ let pressTimer=null;
+ let longPressed=false;
+ let pressX=0,pressY=0;
+
+ d.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch')return;
+  longPressed=false;
+  pressX=e.clientX;
+  pressY=e.clientY;
+  pressTimer=setTimeout(()=>{
+   longPressed=true;
+   if(navigator.vibrate)navigator.vibrate(35);
+   showMessageActions(d,pressX,pressY);
+  },1000);
+ });
+ function cancelLongPress(){
+  if(pressTimer){
+   clearTimeout(pressTimer);
+   pressTimer=null;
+  }
+ }
+ d.addEventListener('pointerup',cancelLongPress);
+ d.addEventListener('pointercancel',cancelLongPress);
+ d.addEventListener('pointerleave',cancelLongPress);
+ d.addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  showMessageActions(d,e.clientX,e.clientY);
+ });
 
  document.getElementById('messages').appendChild(d);
 
@@ -902,6 +938,80 @@ document.addEventListener('touchend',e=>{
  else if(drawer.classList.contains('open')&&diff>70)closeDrawer();
  drawerTouchStart=null;
 },{passive:true});
+
+
+let selectedMessage=null;
+
+function showMessageActions(msg,x,y){
+ selectedMessage=msg;
+ const menu=document.getElementById('messageActionMenu');
+ const backdrop=document.getElementById('messageActionBackdrop');
+ menu.classList.add('open');
+ backdrop.classList.add('open');
+ menu.style.left=Math.max(8,Math.min(x,window.innerWidth-270))+'px';
+ menu.style.top=Math.max(8,Math.min(y,window.innerHeight-230))+'px';
+}
+
+function closeMessageActions(){
+ document.getElementById('messageActionMenu').classList.remove('open');
+ document.getElementById('messageActionBackdrop').classList.remove('open');
+ selectedMessage=null;
+}
+
+function getSelectedMessageText(){
+ return selectedMessage?.dataset.messageText||'';
+}
+
+async function copySelectedMessage(){
+ const text=getSelectedMessageText();
+ try{
+  await navigator.clipboard.writeText(text);
+ }catch(e){
+  const area=document.createElement('textarea');
+  area.value=text;
+  document.body.appendChild(area);
+  area.select();
+  document.execCommand('copy');
+  area.remove();
+ }
+ closeMessageActions();
+}
+
+async function shareSelectedMessage(){
+ const text=getSelectedMessageText();
+ closeMessageActions();
+ if(navigator.share){
+  try{await navigator.share({title:'RS GERA AI message',text});}
+  catch(e){}
+ }else{
+  try{await navigator.clipboard.writeText(text);}catch(e){}
+  alert('Message copied. Paste it into an app to share.');
+ }
+}
+
+function saveSelectedMessage(){
+ const text=getSelectedMessageText();
+ if(!text){closeMessageActions();return;}
+ try{
+  const key='rsGeraSavedMessages';
+  const saved=JSON.parse(localStorage.getItem(key)||'[]');
+  saved.unshift({text,who:selectedMessage.classList.contains('user')?'user':'assistant',time:new Date().toISOString()});
+  localStorage.setItem(key,JSON.stringify(saved.slice(0,100)));
+  alert('Message saved!');
+ }catch(e){alert('Could not save this message.');}
+ closeMessageActions();
+}
+
+function editSelectedMessage(){
+ if(!selectedMessage.classList.contains('user')){
+  alert('You can edit your own messages only.');
+  closeMessageActions();
+  return;
+ }
+ document.getElementById('chatInput').value=getSelectedMessageText();
+ closeMessageActions();
+ document.getElementById('chatInput').focus();
+}
 
 try{
  const stored=JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY)||'[]');
