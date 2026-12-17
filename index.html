@@ -68,6 +68,21 @@ textarea{min-height:100px;resize:vertical}
 .row input{flex:1;min-width:0}
 .row button{background:#0284ff;color:white}
 footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
+
+/* RS GERA AI right-side navigation drawer */
+#drawerBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:2000;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+#drawerBackdrop.open{opacity:1;visibility:visible}
+#sideDrawer{position:fixed;top:0;right:0;bottom:0;width:min(86vw,360px);background:#111827;color:white;z-index:2001;transform:translateX(105%);transition:transform .28s ease;display:flex;flex-direction:column;padding:20px;box-shadow:-12px 0 35px rgba(0,0,0,.4);overflow-y:auto}
+#sideDrawer.open{transform:translateX(0)}
+#drawerMenuButton{margin-left:auto;flex:0 0 46px;width:46px;height:46px;padding:0;border-radius:12px;background:#0f172a;color:white;border:1px solid #38bdf8;font-size:24px}
+#sideDrawer button{background:#1e293b;color:white;text-align:left;margin:4px 0}
+#sideDrawer .drawerClose{align-self:flex-end;width:42px;text-align:center;font-size:22px;padding:8px}
+#sideDrawer .drawerSection{font-size:12px;color:#94a3b8;margin:22px 0 8px;text-transform:uppercase;letter-spacing:1px}
+#chatHistoryList,#chartHistoryList{display:flex;flex-direction:column;gap:5px}
+#chatHistoryList button,#chartHistoryList button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:normal}
+#drawerBottom{margin-top:auto;padding-top:18px}
+@media(max-width:480px){#sideDrawer{width:88vw;padding:16px}header{gap:9px!important}header #drawerMenuButton{margin-left:auto}}
+
 </style>
 </head>
 <body>
@@ -85,6 +100,7 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 <p style="color:#22d3ee;font-size:12px;margin-top:7px;">SUPER SMART - REAL AI - PHOTO EDITOR</p>
 <p style="color:white;font-size:14px;margin-top:5px;">Tap circle to put YOUR picture</p>
 </div>
+<button type="button" id="drawerMenuButton" onclick="openDrawer()" aria-label="Open navigation">☰</button>
 </header>
 <nav>
 <button class="active" onclick="showPanel('chat',this)">Chat</button>
@@ -165,6 +181,31 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 </section>
 </main>
 
+<div id="drawerBackdrop" onclick="closeDrawer()"></div>
+<aside id="sideDrawer" aria-label="Navigation drawer" aria-hidden="true">
+  <button type="button" class="drawerClose" onclick="closeDrawer()" aria-label="Close navigation">×</button>
+  <h2>RS GERA AI</h2>
+
+  <button type="button" onclick="drawerNavigate('chat')">⌂ Home</button>
+  <button type="button" onclick="drawerNavigate('image')">▧ Images</button>
+  <button type="button" onclick="drawerNavigate('info')">More / Info</button>
+
+  <div class="drawerSection">Chats</div>
+  <input id="chatSearch" type="search" placeholder="Search chats..." oninput="renderChatHistory()">
+  <div id="chatHistoryList"></div>
+
+  <div class="drawerSection">Saved charts</div>
+  <div id="chartHistoryList">
+    <p>No saved charts yet. Chart history will be available when chart generation is added.</p>
+  </div>
+
+  <div id="drawerBottom">
+    <button type="button" onclick="newChat()">＋ New Chat</button>
+    <button type="button" onclick="document.getElementById('avatarUpload').click()">Profile Picture</button>
+  </div>
+</aside>
+
+
 <script>
 const API_BASE='https://rs-gera-ai.onrender.com';
 let history=[];
@@ -192,7 +233,8 @@ function showPanel(id,btn){
  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
  document.getElementById(id).classList.add('active');
  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
- btn.classList.add('active');
+ if(btn) btn.classList.add('active');
+ else { const navIndex={chat:0,image:1,info:2}[id]; const navButton=document.querySelectorAll('nav button')[navIndex]; if(navButton) navButton.classList.add('active'); }
 
  const sections = {chat:'Chat', image:'Images', info:'Info'};
  sendVisitorHeartbeat(sections[id] || 'Home');
@@ -309,7 +351,7 @@ function addMessage(text,who,historyEntry=null,attachments=[]){
  if(who==='assistant')renderChatMarkdown(text,content);
  else {
   attachments.forEach(file=>{
-   if(file.type && file.type.startsWith('image/')){
+   if(file.type && file.type.startsWith('image/') && file.data){
     const img=document.createElement('img');
     img.src=file.data;
     img.alt=file.name || 'Uploaded image';
@@ -317,7 +359,7 @@ function addMessage(text,who,historyEntry=null,attachments=[]){
     content.appendChild(img);
    }else{
     const label=document.createElement('div');
-    label.textContent='📎 '+file.name;
+    label.textContent=(file.type && file.type.startsWith('image/')?'🖼️ ':'📎 ')+file.name+(file.data?'':' (attachment not stored)');
     content.appendChild(label);
    }
   });
@@ -436,6 +478,7 @@ async function sendChat(){
  const attachments=chatAttachments.slice();
  input.value='';
  addMessage(text,'user',null,attachments);
+ recordChatMessage(text,'user',attachments);
 
  if(text || attachments.length)history.push({role:'user',content:text || 'Please inspect these attachments.'});
 
@@ -462,6 +505,7 @@ async function sendChat(){
   const reply=data.reply||'No reply received.';
   history.push({role:'assistant',content:reply});
   addMessage(reply,'assistant');
+  recordChatMessage(reply,'assistant');
   chatAttachments=[];
   renderAttachmentPreviews();
  }catch(e){
@@ -756,6 +800,115 @@ function toggleVoiceRecording(){
 
  startCloudflareRecording(button);
 }
+const CHAT_STORAGE_KEY='rsGeraChatSessions';
+let chatSessions=[];
+let currentSessionId=null;
+
+function saveChatSessions(){
+ try{localStorage.setItem(CHAT_STORAGE_KEY,JSON.stringify(chatSessions));}
+ catch(e){console.error('Chat history save failed:',e);}
+}
+
+function openDrawer(){
+ document.getElementById('sideDrawer').classList.add('open');
+ document.getElementById('drawerBackdrop').classList.add('open');
+ document.getElementById('sideDrawer').setAttribute('aria-hidden','false');
+ renderChatHistory();
+}
+
+function closeDrawer(){
+ document.getElementById('sideDrawer').classList.remove('open');
+ document.getElementById('drawerBackdrop').classList.remove('open');
+ document.getElementById('sideDrawer').setAttribute('aria-hidden','true');
+}
+
+function drawerNavigate(id){
+ showPanel(id,null);
+ closeDrawer();
+}
+
+function recordChatMessage(text,who,attachments=[]){
+ let session=chatSessions.find(s=>s.id===currentSessionId);
+ if(!session){
+  session={id:Date.now().toString(),title:'New chat',updated:Date.now(),messages:[]};
+  chatSessions.unshift(session);
+  currentSessionId=session.id;
+ }
+ if(who==='user'&&session.title==='New chat')session.title=text?text.slice(0,55):(attachments.length?'Attachment chat':'New chat');
+ session.messages.push({text,who,time:Date.now(),attachments:attachments.map(a=>({name:a.name,type:a.type}))});
+ session.updated=Date.now();
+ chatSessions.sort((a,b)=>b.updated-a.updated);
+ chatSessions=chatSessions.slice(0,30);
+ saveChatSessions();
+ renderChatHistory();
+}
+
+function renderChatHistory(){
+ const list=document.getElementById('chatHistoryList');
+ if(!list)return;
+ const query=(document.getElementById('chatSearch')?.value||'').toLowerCase();
+ list.innerHTML='';
+ const matches=chatSessions.filter(s=>s.title.toLowerCase().includes(query));
+ if(!matches.length){
+  list.innerHTML='<p style="color:#94a3b8;font-size:13px">No previous chats yet.</p>';
+  return;
+ }
+ matches.forEach(session=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=session.title;
+  button.title=session.title;
+  button.onclick=()=>loadChatSession(session.id);
+  list.appendChild(button);
+ });
+}
+
+function loadChatSession(id){
+ const session=chatSessions.find(s=>s.id===id);
+ if(!session)return;
+ currentSessionId=id;
+ history=[];
+ const messages=document.getElementById('messages');
+ messages.innerHTML='';
+ session.messages.forEach(item=>{
+  addMessage(item.text,item.who,null,item.attachments||[]);
+  if(item.who==='user')history.push({role:'user',content:item.text||'Please inspect these attachments.'});
+  else if(item.who==='assistant')history.push({role:'assistant',content:item.text});
+ });
+ closeDrawer();
+ showPanel('chat',null);
+}
+
+function newChat(){
+ currentSessionId=null;
+ history=[];
+ chatAttachments=[];
+ document.getElementById('messages').innerHTML='';
+ document.getElementById('chatInput').value='';
+ if(typeof renderAttachmentPreviews==='function')renderAttachmentPreviews();
+ closeDrawer();
+ showPanel('chat',null);
+}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer();});
+let drawerTouchStart=null;
+document.addEventListener('touchstart',e=>{drawerTouchStart=e.touches[0].clientX;},{passive:true});
+document.addEventListener('touchend',e=>{
+ if(drawerTouchStart===null)return;
+ const end=e.changedTouches[0].clientX;
+ const diff=end-drawerTouchStart;
+ const drawer=document.getElementById('sideDrawer');
+ if(drawerTouchStart>window.innerWidth-35&&diff<-70)openDrawer();
+ else if(drawer.classList.contains('open')&&diff>70)closeDrawer();
+ drawerTouchStart=null;
+},{passive:true});
+
+try{
+ const stored=JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY)||'[]');
+ if(Array.isArray(stored))chatSessions=stored;
+}catch(e){chatSessions=[];}
+renderChatHistory();
+
 </script>
 </body>
 </html>
