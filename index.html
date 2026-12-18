@@ -985,12 +985,6 @@ async function shareSelectedMessage(){
   return;
  }
  closeMessageActions();
- const encoded=encodeURIComponent(text);
- const choice=confirm('Share with WhatsApp?\nPress OK for WhatsApp, or Cancel to open the Android share chooser.');
- if(choice){
-  window.location.href='https://wa.me/?text='+encoded;
-  return;
- }
  if(navigator.share){
   try{
    await navigator.share({title:'RS GERA AI message',text:text});
