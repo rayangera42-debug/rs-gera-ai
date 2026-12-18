@@ -895,6 +895,26 @@ function renderChatHistory(){
   button.textContent=session.title;
   button.title=session.title;
   button.onclick=()=>loadChatSession(session.id);
+  let pressTimer=null;
+  button.addEventListener('pointerdown',e=>{
+   if(e.pointerType!=='touch')return;
+   pressTimer=setTimeout(()=>{
+    if(navigator.vibrate)navigator.vibrate(35);
+    if(confirm('Delete this chat? This cannot be undone.')){
+     chatSessions=chatSessions.filter(s=>s.id!==session.id);
+     if(currentSessionId===session.id){
+      currentSessionId=null;
+      history=[];
+      document.getElementById('messages').innerHTML='';
+     }
+     saveChatSessions();
+     renderChatHistory();
+    }
+   },1000);
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(type=>
+   button.addEventListener(type,()=>clearTimeout(pressTimer))
+  );
   list.appendChild(button);
  });
 }
