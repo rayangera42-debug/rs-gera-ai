@@ -301,6 +301,15 @@ app.post('/api/chat', async (req, res) => {
       ? '\n\nRelevant remembered details about this visitor (use only when helpful):\n' + savedMemory
       : '';
 
+    const rawSettings = req.body.settings && typeof req.body.settings === 'object' ? req.body.settings : {};
+    const languages = ['English', 'Luganda', 'French', 'Spanish', 'Arabic', 'Portuguese'];
+    const personalities = ['balanced', 'friendly', 'professional', 'simple', 'detailed'];
+    const language = languages.includes(rawSettings.language) ? rawSettings.language : 'English';
+    const personality = personalities.includes(rawSettings.personality) ? rawSettings.personality : 'balanced';
+    const personalization = typeof rawSettings.personalization === 'string' ? rawSettings.personalization.trim().slice(0, 2000) : '';
+    const personalityInstructions = { balanced: 'Be balanced and helpful.', friendly: 'Be warm and encouraging.', professional: 'Be professional and respectful.', simple: 'Use simple language and easy steps.', detailed: 'Give thorough explanations and examples.' };
+    const settingsPrompt = '\n\nMANDATORY SETTINGS: Always respond in ' + language + '. ' + personalityInstructions[personality] + (personalization ? '\nUser preferences: ' + personalization : '');
+
     if (!hasGroq && !hasOpenAI) {
       return res.status(500).json({
         reply: 'No AI provider is configured on the server.'
@@ -360,7 +369,7 @@ app.post('/api/chat', async (req, res) => {
           const visionMessages = [
             {
               role: 'system',
-              content: SYSTEM_PROMPT +
+              content: SYSTEM_PROMPT + settingsPrompt +
                 '\nYou are an expert visual intelligence assistant. Carefully inspect every supplied image. Answer the user question using visible evidence and deep relevant knowledge. Identify details accurately, explain reasoning clearly, give practical expert advice when requested, and never invent unreadable or unseen details. If uncertain, say so.'
             },
             ...cleanMessages
@@ -439,7 +448,7 @@ app.post('/api/chat', async (req, res) => {
         }
 
         try {
-          const reply = await generateWithOpenAI(cleanMessages, otherFiles, memoryPrompt);
+          const reply = await generateWithOpenAI(cleanMessages, otherFiles, memoryPrompt + settingsPrompt);
           void saveVisitorMemory(visitorId, cleanMessages);
           return res.json({ reply });
         } catch (error) {
@@ -468,7 +477,7 @@ app.post('/api/chat', async (req, res) => {
             body: JSON.stringify({
               model: 'openai/gpt-oss-120b',
               messages: [
-                { role: 'system', content: SYSTEM_PROMPT + memoryPrompt },
+                { role: 'system', content: SYSTEM_PROMPT + settingsPrompt + memoryPrompt },
                 ...cleanMessages
               ],
               max_completion_tokens: 2048
@@ -501,7 +510,7 @@ app.post('/api/chat', async (req, res) => {
 
     if (hasOpenAI) {
       try {
-        const reply = await generateWithOpenAI(cleanMessages, [], memoryPrompt);
+        const reply = await generateWithOpenAI(cleanMessages, [], memoryPrompt + settingsPrompt);
         void saveVisitorMemory(visitorId, cleanMessages);
         return res.json({ reply });
       } catch (error) {

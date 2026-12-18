@@ -104,6 +104,28 @@ body.light-theme #sideDrawer input{background:#fff;color:#111827}
 body.light-theme #chat .row{background:#f1f5f9}
 body.light-theme footer{color:#475569}
 body.light-theme #settings{background:#fff;color:#111827}
+
+/* Complete RS GERA AI light theme */
+body.light-theme header{background:linear-gradient(120deg,#dbeafe,#eff6ff)!important;color:#0f172a}
+body.light-theme header p{color:#0369a1}
+body.light-theme header #profileInitials{color:#0f172a!important}
+body.light-theme header label{border-color:#0284c7!important;background:#dbeafe!important}
+body.light-theme nav button{background:#dbeafe;color:#1e3a8a}
+body.light-theme nav button.active,body.light-theme .action,body.light-theme .row button{background:#0284ff;color:white}
+body.light-theme main{color:#111827}
+body.light-theme .panel{color:#111827}
+body.light-theme .assistant{background:#e2e8f0;color:#111827}
+body.light-theme .user{background:#0284ff;color:white}
+body.light-theme #messageActionMenu{background:#fff;color:#111827;border-color:#cbd5e1}
+body.light-theme #messageActionMenu button{color:#111827}
+body.light-theme #messageActionMenu button:active{background:#dbeafe}
+body.light-theme #drawerMenuButton{background:#dbeafe;color:#1e40af;border-color:#0284c7}
+body.light-theme #sideDrawer .drawerSection{color:#475569}
+body.light-theme #sideDrawer p{color:#334155}
+body.light-theme #chatComposer #chatInput::placeholder{color:#64748b}
+body.light-theme .status{color:#0369a1}
+body.light-theme input:focus,body.light-theme textarea:focus,body.light-theme select:focus{outline:2px solid #60a5fa;border-color:#0284ff}
+body.light-theme #chat .row{background:#f1f5f9}
 </style>
 </head>
 <body>
@@ -237,7 +259,7 @@ body.light-theme #settings{background:#fff;color:#111827}
 <textarea id="personalizationSetting" placeholder="Tell RS GERA AI about your interests, goals, preferred explanation style, or other useful preferences..." onchange="saveSettings()"></textarea>
 
 <h3>Chat Control</h3>
-<label for="retentionSetting">Automatically clear saved chats and charts</label>
+<label for="retentionSetting">Automatically clear saved chats and messages</label>
 <select id="retentionSetting" onchange="saveSettings()">
 <option value="24">Every 24 hours</option>
 <option value="48">Every 48 hours</option>
@@ -246,7 +268,7 @@ body.light-theme #settings{background:#fff;color:#111827}
 <option value="8760">Every year</option>
 <option value="never">Never automatically</option>
 </select>
-<p>Cleanup applies to saved chat and chart history on this device.</p>
+<p>Cleanup applies to saved chats and saved messages on this device.</p>
 
 <h3>About RS GERA AI</h3>
 <p id="settingsAbout"></p>
@@ -607,6 +629,7 @@ async function sendChat(){
    headers:{'Content-Type':'application/json'},
    body:JSON.stringify({
     visitorId,
+    settings:getSettings(),
     messages:history.slice(-12),
     attachments:attachments.map(({name,type,data})=>({name,type,data}))
    })
@@ -920,6 +943,278 @@ function getSettings(){
  catch(e){return {...DEFAULT_SETTINGS};}
 }
 
+
+const UI_TRANSLATIONS = {
+Luganda:{
+"SUPER SMART - REAL AI - PHOTO EDITOR":"AI ey'amagezi - AI entuufu - Omulongoosa ebifaananyi",
+"Tap circle to put YOUR picture":"Koona ku katono okuteekako ekifaananyi kyo",
+"Chat":"Kuba akaboozi","Images":"Ebifaananyi","Info":"Ebikwata ku yo",
+"Chat with RS GERA AI":"Yogera ne RS GERA AI","Ask me anything...":"Buuza ekibuuzo kyonna...",
+"Camera":"Kkamera","Photos":"Ebifaananyi","Files":"Fayiro",
+"AI Image Generator":"Ekikola ebifaananyi bya AI",
+"Describe the image you want...":"Nnyonnyola ekifaananyi ky'oyagala...",
+"Image style":"Engeri y'ekifaananyi","Realistic photography":"Ekifaananyi ekifaanana ng'ekituufu",
+"Cartoon":"Katuni","Anime":"Anime","Cinematic":"Ekifaananyi kya firimu",
+"3D realistic animation":"Animation ya 3D entuufu","Black & White":"Ky'enzirugavu n'ekyeru",
+"Resolution":"Obulungi bw'ekifaananyi","Max (1920px)":"Ekisinga obunene (1920px)",
+"File format":"Ekika kya fayiro","Generate Image":"Kola ekifaananyi",
+"About RS GERA AI":"Ebikwata ku RS GERA AI",
+"Chat and Photo Answers":"Eby'okuddamu ku bibuuzo n'ebifaananyi",
+"Voice Features":"Ebikozesebwa mu ddoboozi","How to Use RS GERA AI":"Engeri y'okukozesa RS GERA AI",
+"Appearance":"Endabika","Theme":"Langi y'olutimbe","Black (Dark)":"Enzirugavu",
+"White (Light)":"Enjeru","AI Personality":"Engeri AI gy'eyogera",
+"Response style":"Engeri y'okuddamu","Balanced and helpful":"Ey'obwenkanya era eyamba",
+"Friendly and conversational":"Ey'omukwano","Professional and formal":"Ey'obukugu",
+"Simple and easy to understand":"Ennyangu okutegeera","Detailed and explanatory":"Ennyonnyola mu bujjuvu",
+"Language":"Olulimi","AI reply language":"Olulimi AI lw'eddamu",
+"Personalization":"Okutegeera by'oyagala","Chat Control":"Okufuga eby'akaboozi",
+"Save Settings":"Tereka ensengeka","Settings":"Ensengeka","Home":"Awaka",
+"More / Info":"Ebisingawo","Chats":"Emboozi","Search chats...":"Noonya emboozi...",
+"Saved charts":"Ebifaananyi bya data ebiterekeddwa","New Chat":"Akaboozi akapya",
+"Profile Picture":"Ekifaananyi ky'omuntu","Copy":"Koppa","Share":"Gabana",
+"Save":"Tereka","Edit Message":"Kyusa obubaka","Close navigation":"Ggalawo",
+"Send message":"Weereza obubaka"
+},
+French:{
+"SUPER SMART - REAL AI - PHOTO EDITOR":"IA intelligente - IA réelle - Éditeur photo",
+"Tap circle to put YOUR picture":"Touchez le cercle pour ajouter votre photo",
+"Chat":"Discussion","Images":"Images","Info":"Infos",
+"Chat with RS GERA AI":"Discuter avec RS GERA AI","Ask me anything...":"Posez-moi une question...",
+"Camera":"Appareil photo","Photos":"Photos","Files":"Fichiers",
+"AI Image Generator":"Générateur d’images IA",
+"Describe the image you want...":"Décrivez l’image souhaitée...",
+"Image style":"Style d’image","Realistic photography":"Photographie réaliste",
+"Cartoon":"Dessin animé","Anime":"Anime","Cinematic":"Cinématographique",
+"3D realistic animation":"Animation 3D réaliste","Black & White":"Noir et blanc",
+"Resolution":"Résolution","Max (1920px)":"Maximum (1920px)",
+"File format":"Format de fichier","Generate Image":"Générer l’image",
+"About RS GERA AI":"À propos de RS GERA AI",
+"Chat and Photo Answers":"Réponses aux questions et aux photos",
+"Voice Features":"Fonctions vocales","How to Use RS GERA AI":"Comment utiliser RS GERA AI",
+"Appearance":"Apparence","Theme":"Thème","Black (Dark)":"Sombre",
+"White (Light)":"Clair","AI Personality":"Personnalité de l’IA",
+"Response style":"Style de réponse","Balanced and helpful":"Équilibré et utile",
+"Friendly and conversational":"Amical et convivial","Professional and formal":"Professionnel et formel",
+"Simple and easy to understand":"Simple et facile à comprendre","Detailed and explanatory":"Détaillé et explicatif",
+"Language":"Langue","AI reply language":"Langue des réponses de l’IA",
+"Personalization":"Personnalisation","Chat Control":"Gestion des discussions",
+"Save Settings":"Enregistrer les paramètres","Settings":"Paramètres","Home":"Accueil",
+"More / Info":"Plus / Infos","Chats":"Discussions","Search chats...":"Rechercher des discussions...",
+"Saved charts":"Graphiques enregistrés","New Chat":"Nouvelle discussion",
+"Profile Picture":"Photo de profil","Copy":"Copier","Share":"Partager",
+"Save":"Enregistrer","Edit Message":"Modifier le message","Close navigation":"Fermer la navigation",
+"Send message":"Envoyer le message"
+},
+Spanish:{
+"SUPER SMART - REAL AI - PHOTO EDITOR":"IA inteligente - IA real - Editor de fotos",
+"Tap circle to put YOUR picture":"Toca el círculo para poner TU foto",
+"Chat":"Chat","Images":"Imágenes","Info":"Información",
+"Chat with RS GERA AI":"Chatea con RS GERA AI","Ask me anything...":"Pregúntame lo que quieras...",
+"Camera":"Cámara","Photos":"Fotos","Files":"Archivos",
+"AI Image Generator":"Generador de imágenes IA",
+"Describe the image you want...":"Describe la imagen que deseas...",
+"Image style":"Estilo de imagen","Realistic photography":"Fotografía realista",
+"Cartoon":"Dibujo animado","Anime":"Anime","Cinematic":"Cinematográfico",
+"3D realistic animation":"Animación 3D realista","Black & White":"Blanco y negro",
+"Resolution":"Resolución","Max (1920px)":"Máximo (1920px)",
+"File format":"Formato de archivo","Generate Image":"Generar imagen",
+"About RS GERA AI":"Acerca de RS GERA AI",
+"Chat and Photo Answers":"Respuestas sobre chats y fotos",
+"Voice Features":"Funciones de voz","How to Use RS GERA AI":"Cómo usar RS GERA AI",
+"Appearance":"Apariencia","Theme":"Tema","Black (Dark)":"Oscuro",
+"White (Light)":"Claro","AI Personality":"Personalidad de la IA",
+"Response style":"Estilo de respuesta","Balanced and helpful":"Equilibrado y útil",
+"Friendly and conversational":"Amigable y conversacional","Professional and formal":"Profesional y formal",
+"Simple and easy to understand":"Sencillo y fácil de entender","Detailed and explanatory":"Detallado y explicativo",
+"Language":"Idioma","AI reply language":"Idioma de respuesta de la IA",
+"Personalization":"Personalización","Chat Control":"Control del chat",
+"Save Settings":"Guardar configuración","Settings":"Configuración","Home":"Inicio",
+"More / Info":"Más / Información","Chats":"Chats","Search chats...":"Buscar chats...",
+"Saved charts":"Gráficos guardados","New Chat":"Nuevo chat",
+"Profile Picture":"Foto de perfil","Copy":"Copiar","Share":"Compartir",
+"Save":"Guardar","Edit Message":"Editar mensaje","Close navigation":"Cerrar navegación",
+"Send message":"Enviar mensaje"
+},
+Arabic:{
+"SUPER SMART - REAL AI - PHOTO EDITOR":"ذكاء اصطناعي ذكي - محرر صور",
+"Tap circle to put YOUR picture":"اضغط على الدائرة لإضافة صورتك",
+"Chat":"الدردشة","Images":"الصور","Info":"معلومات",
+"Chat with RS GERA AI":"تحدث مع RS GERA AI","Ask me anything...":"اسألني أي شيء...",
+"Camera":"الكاميرا","Photos":"الصور","Files":"الملفات",
+"AI Image Generator":"منشئ الصور بالذكاء الاصطناعي",
+"Describe the image you want...":"صف الصورة التي تريدها...",
+"Image style":"نمط الصورة","Realistic photography":"تصوير واقعي",
+"Cartoon":"رسوم متحركة","Anime":"أنمي","Cinematic":"سينمائي",
+"3D realistic animation":"رسوم ثلاثية الأبعاد واقعية","Black & White":"أبيض وأسود",
+"Resolution":"الدقة","Max (1920px)":"الحد الأقصى (1920px)",
+"File format":"تنسيق الملف","Generate Image":"إنشاء صورة",
+"About RS GERA AI":"حول RS GERA AI",
+"Chat and Photo Answers":"إجابات الدردشة والصور",
+"Voice Features":"ميزات الصوت","How to Use RS GERA AI":"كيفية استخدام RS GERA AI",
+"Appearance":"المظهر","Theme":"السمة","Black (Dark)":"داكن",
+"White (Light)":"فاتح","AI Personality":"شخصية الذكاء الاصطناعي",
+"Response style":"أسلوب الرد","Balanced and helpful":"متوازن ومفيد",
+"Friendly and conversational":"ودود وحواري","Professional and formal":"احترافي ورسمي",
+"Simple and easy to understand":"بسيط وسهل الفهم","Detailed and explanatory":"مفصل وتوضيحي",
+"Language":"اللغة","AI reply language":"لغة ردود الذكاء الاصطناعي",
+"Personalization":"التخصيص","Chat Control":"إدارة الدردشات",
+"Save Settings":"حفظ الإعدادات","Settings":"الإعدادات","Home":"الرئيسية",
+"More / Info":"المزيد / معلومات","Chats":"الدردشات","Search chats...":"ابحث في الدردشات...",
+"Saved charts":"المخططات المحفوظة","New Chat":"دردشة جديدة",
+"Profile Picture":"الصورة الشخصية","Copy":"نسخ","Share":"مشاركة",
+"Save":"حفظ","Edit Message":"تعديل الرسالة","Close navigation":"إغلاق القائمة",
+"Send message":"إرسال الرسالة"
+},
+Portuguese:{
+"SUPER SMART - REAL AI - PHOTO EDITOR":"IA inteligente - IA real - Editor de fotos",
+"Tap circle to put YOUR picture":"Toque no círculo para adicionar sua foto",
+"Chat":"Conversa","Images":"Imagens","Info":"Informações",
+"Chat with RS GERA AI":"Converse com RS GERA AI","Ask me anything...":"Pergunte o que quiser...",
+"Camera":"Câmera","Photos":"Fotos","Files":"Arquivos",
+"AI Image Generator":"Gerador de imagens com IA",
+"Describe the image you want...":"Descreva a imagem que deseja...",
+"Image style":"Estilo da imagem","Realistic photography":"Fotografia realista",
+"Cartoon":"Desenho animado","Anime":"Anime","Cinematic":"Cinematográfico",
+"3D realistic animation":"Animação 3D realista","Black & White":"Preto e branco",
+"Resolution":"Resolução","Max (1920px)":"Máximo (1920px)",
+"File format":"Formato do arquivo","Generate Image":"Gerar imagem",
+"About RS GERA AI":"Sobre o RS GERA AI",
+"Chat and Photo Answers":"Respostas sobre conversas e fotos",
+"Voice Features":"Recursos de voz","How to Use RS GERA AI":"Como usar o RS GERA AI",
+"Appearance":"Aparência","Theme":"Tema","Black (Dark)":"Escuro",
+"White (Light)":"Claro","AI Personality":"Personalidade da IA",
+"Response style":"Estilo de resposta","Balanced and helpful":"Equilibrado e útil",
+"Friendly and conversational":"Amigável e conversacional","Professional and formal":"Profissional e formal",
+"Simple and easy to understand":"Simples e fácil de entender","Detailed and explanatory":"Detalhado e explicativo",
+"Language":"Idioma","AI reply language":"Idioma das respostas da IA",
+"Personalization":"Personalização","Chat Control":"Controle de conversas",
+"Save Settings":"Salvar configurações","Settings":"Configurações","Home":"Início",
+"More / Info":"Mais / Informações","Chats":"Conversas","Search chats...":"Pesquisar conversas...",
+"Saved charts":"Gráficos salvos","New Chat":"Nova conversa",
+"Profile Picture":"Foto do perfil","Copy":"Copiar","Share":"Compartilhar",
+"Save":"Salvar","Edit Message":"Editar mensagem","Close navigation":"Fechar navegação",
+"Send message":"Enviar mensagem"
+}
+};
+
+
+Object.assign(UI_TRANSLATIONS.Luganda,{
+"Every 24 hours":"Buli ssaawa 24",
+"Every 48 hours":"Buli ssaawa 48",
+"Every week":"Buli wiiki",
+"Every month":"Buli mwezi",
+"Every year":"Buli mwaka",
+"Never automatically":"Tosangulanga mu ngeri ya otoma",
+"Automatically clear saved chats and messages":"Sangulanga emboozi n'obubaka obuterekeddwa",
+"Cleanup applies to saved chats and saved messages on this device.":"Okusangula kukola ku mboozi n'obubaka obuterekeddwa ku kyuma kino.",
+"The AI will reply in your selected language even when you ask in another language.":"AI ejja kuddamu mu lulimi lw'olonze ne bw'obuuza mu lulimi lulala.",
+"Information and preferences for your AI":"Amawulire n'ebyo by'oyagala AI emanye",
+"Tell RS GERA AI about your interests, goals, preferred explanation style, or other useful preferences...":"Tegeeza RS GERA AI ku by'oyagala, ebigendererwa byo n'engeri gy'oyagala okunnyonnyolwamu..."
+});
+
+
+Object.assign(UI_TRANSLATIONS.French,{
+"Every 24 hours":"Toutes les 24 heures",
+"Every 48 hours":"Toutes les 48 heures",
+"Every week":"Chaque semaine",
+"Every month":"Chaque mois",
+"Every year":"Chaque année",
+"Never automatically":"Jamais automatiquement",
+"Automatically clear saved chats and messages":"Supprimer automatiquement les conversations et messages enregistrés",
+"Cleanup applies to saved chats and saved messages on this device.":"Le nettoyage concerne les conversations et messages enregistrés sur cet appareil.",
+"The AI will reply in your selected language even when you ask in another language.":"L'IA répondra dans la langue sélectionnée, même si vous posez votre question dans une autre langue.",
+"Information and preferences for your AI":"Informations et préférences pour votre IA",
+"Tell RS GERA AI about your interests, goals, preferred explanation style, or other useful preferences...":"Parlez à RS GERA AI de vos intérêts, objectifs, du style d'explication souhaité ou d'autres préférences utiles..."
+});
+
+
+Object.assign(UI_TRANSLATIONS.Spanish,{
+"Every 24 hours":"Cada 24 horas",
+"Every 48 hours":"Cada 48 horas",
+"Every week":"Cada semana",
+"Every month":"Cada mes",
+"Every year":"Cada año",
+"Never automatically":"Nunca automáticamente",
+"Automatically clear saved chats and messages":"Borrar automáticamente los chats y mensajes guardados",
+"Cleanup applies to saved chats and saved messages on this device.":"La limpieza se aplica a los chats y mensajes guardados en este dispositivo.",
+"The AI will reply in your selected language even when you ask in another language.":"La IA responderá en el idioma seleccionado aunque hagas preguntas en otro idioma.",
+"Information and preferences for your AI":"Información y preferencias para tu IA",
+"Tell RS GERA AI about your interests, goals, preferred explanation style, or other useful preferences...":"Cuéntale a RS GERA AI tus intereses, objetivos, estilo de explicación preferido u otras preferencias útiles..."
+});
+
+
+Object.assign(UI_TRANSLATIONS.Arabic,{
+"Every 24 hours":"كل 24 ساعة",
+"Every 48 hours":"كل 48 ساعة",
+"Every week":"كل أسبوع",
+"Every month":"كل شهر",
+"Every year":"كل سنة",
+"Never automatically":"أبدًا تلقائيًا",
+"Automatically clear saved chats and messages":"مسح المحادثات والرسائل المحفوظة تلقائيًا",
+"Cleanup applies to saved chats and saved messages on this device.":"ينطبق التنظيف على المحادثات والرسائل المحفوظة على هذا الجهاز.",
+"The AI will reply in your selected language even when you ask in another language.":"سيرد الذكاء الاصطناعي باللغة التي اخترتها حتى إذا طرحت سؤالك بلغة أخرى.",
+"Information and preferences for your AI":"معلومات وتفضيلات الذكاء الاصطناعي",
+"Tell RS GERA AI about your interests, goals, preferred explanation style, or other useful preferences...":"أخبر RS GERA AI باهتماماتك وأهدافك وأسلوب الشرح الذي تفضله وأي تفضيلات مفيدة أخرى..."
+});
+
+
+Object.assign(UI_TRANSLATIONS.Portuguese,{
+"Every 24 hours":"A cada 24 horas",
+"Every 48 hours":"A cada 48 horas",
+"Every week":"Toda semana",
+"Every month":"Todo mês",
+"Every year":"Todo ano",
+"Never automatically":"Nunca automaticamente",
+"Automatically clear saved chats and messages":"Limpar automaticamente conversas e mensagens salvas",
+"Cleanup applies to saved chats and saved messages on this device.":"A limpeza se aplica às conversas e mensagens salvas neste dispositivo.",
+"The AI will reply in your selected language even when you ask in another language.":"A IA responderá no idioma selecionado mesmo quando você fizer perguntas em outro idioma.",
+"Information and preferences for your AI":"Informações e preferências para sua IA",
+"Tell RS GERA AI about your interests, goals, preferred explanation style, or other useful preferences...":"Conte à RS GERA AI sobre seus interesses, objetivos, estilo de explicação preferido ou outras preferências úteis..."
+});
+
+function applyInterfaceLanguage(language){
+ const dictionaries=UI_TRANSLATIONS;
+ const selected=dictionaries[language]||{};
+ const reverse={};
+ Object.values(dictionaries).forEach(dict=>{
+  Object.entries(dict).forEach(([english,translated])=>{reverse[translated]=english;});
+ });
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ let node;
+ while((node=walker.nextNode())){
+  const original=node.nodeValue.trim();
+  if(!original)continue;
+  const english=reverse[original]||original;
+  if(selected[english]){
+   const leading=node.nodeValue.match(/^\s*/)[0];
+   const trailing=node.nodeValue.match(/\s*$/)[0];
+   node.nodeValue=leading+selected[english]+trailing;
+  }else if(reverse[original]){
+   const leading=node.nodeValue.match(/^\s*/)[0];
+   const trailing=node.nodeValue.match(/\s*$/)[0];
+   node.nodeValue=leading+reverse[original]+trailing;
+  }
+ }
+ document.querySelectorAll('[placeholder],[aria-label],[title]').forEach(el=>{
+  ['placeholder','aria-label','title'].forEach(attr=>{
+   const value=el.getAttribute(attr);
+   if(!value)return;
+   const english=reverse[value]||value;
+   if(selected[english])el.setAttribute(attr,selected[english]);
+   else if(reverse[value])el.setAttribute(attr,reverse[value]);
+  });
+ });
+ document.querySelectorAll('option').forEach(option=>{
+  const value=option.textContent.trim();
+  const english=reverse[value]||value;
+  if(selected[english])option.textContent=selected[english];
+  else if(reverse[value])option.textContent=reverse[value];
+ });
+ document.documentElement.lang=language==='Luganda'?'lg':language==='French'?'fr':language==='Spanish'?'es':language==='Arabic'?'ar':language==='Portuguese'?'pt':'en';
+ document.documentElement.dir=language==='Arabic'?'rtl':'ltr';
+ document.body.dir=language==='Arabic'?'rtl':'ltr';
+}
+
 function applySettings(){
  const settings=getSettings();
  document.body.classList.toggle('light-theme',settings.appearance==='light');
@@ -929,9 +1224,11 @@ function applySettings(){
  });
  const personal=document.getElementById('personalizationSetting');
  if(personal)personal.value=settings.personalization;
+ applyInterfaceLanguage(settings.language);
 }
 
 function saveSettings(){
+ const previousAppearance=getSettings().appearance;
  const settings={
   appearance:document.getElementById('appearanceSetting').value,
   personality:document.getElementById('personalitySetting').value,
@@ -940,6 +1237,7 @@ function saveSettings(){
   retention:document.getElementById('retentionSetting').value
  };
  localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));
+ if(settings.appearance!==previousAppearance && typeof navigator!=='undefined' && typeof navigator.vibrate==='function')navigator.vibrate(40);
  applySettings();
  cleanupSavedHistory();
  renderChatHistory();
