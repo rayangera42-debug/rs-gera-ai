@@ -83,6 +83,27 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 #drawerBottom{margin-top:auto;padding-top:18px}
 @media(max-width:480px){#sideDrawer{width:88vw;padding:16px}header{gap:9px!important}header #drawerMenuButton{margin-left:auto}}
 
+
+/* RS GERA AI White / Light theme */
+body.light-theme{background:#f1f5f9;color:#111827}
+body.light-theme nav button{background:#dbe4ef;color:#111827}
+body.light-theme input,body.light-theme textarea,body.light-theme select{background:#fff;color:#111827;border-color:#cbd5e1}
+body.light-theme #messages,body.light-theme .result{background:#fff;color:#111827}
+body.light-theme #chat .row#chatComposer{background:#fff;border-color:#cbd5e1}
+body.light-theme #chatComposer #chatInput{color:#111827}
+body.light-theme #chatComposer #attachButton{color:#111827}
+body.light-theme .assistant{background:#e2e8f0;color:#111827}
+body.light-theme .message-content a{color:#0369a1}
+body.light-theme .message-content blockquote{background:#e0f2fe}
+body.light-theme .message-content code,body.light-theme .message-content pre{background:#e2e8f0;color:#111827}
+body.light-theme #attachmentMenu{background:#fff;border-color:#cbd5e1}
+body.light-theme #attachmentMenu button{background:#e2e8f0;color:#111827}
+body.light-theme #sideDrawer{background:#fff;color:#111827}
+body.light-theme #sideDrawer button{background:#e2e8f0;color:#111827}
+body.light-theme #sideDrawer input{background:#fff;color:#111827}
+body.light-theme #chat .row{background:#f1f5f9}
+body.light-theme footer{color:#475569}
+body.light-theme #settings{background:#fff;color:#111827}
 </style>
 </head>
 <body>
@@ -179,6 +200,60 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
 
 <p>RS GERA AI is continuously being improved. Always review important information before acting on it.</p>
 </section>
+<section id="settings" class="panel">
+<h2>⚙ RS GERA AI Settings</h2>
+
+<h3>Appearance</h3>
+<label for="appearanceSetting">Theme</label>
+<select id="appearanceSetting" onchange="saveSettings()">
+<option value="dark">Black (Dark)</option>
+<option value="light">White (Light)</option>
+</select>
+
+<h3>AI Personality</h3>
+<label for="personalitySetting">Response style</label>
+<select id="personalitySetting" onchange="saveSettings()">
+<option value="balanced">Balanced and helpful</option>
+<option value="friendly">Friendly and conversational</option>
+<option value="professional">Professional and formal</option>
+<option value="simple">Simple and easy to understand</option>
+<option value="detailed">Detailed and explanatory</option>
+</select>
+
+<h3>Language</h3>
+<label for="languageSetting">AI reply language</label>
+<select id="languageSetting" onchange="saveSettings()">
+<option value="English">English</option>
+<option value="Luganda">Luganda</option>
+<option value="French">French</option>
+<option value="Spanish">Spanish</option>
+<option value="Arabic">Arabic</option>
+<option value="Portuguese">Portuguese</option>
+</select>
+<p>The AI will reply in your selected language even when you ask in another language.</p>
+
+<h3>Personalization</h3>
+<label for="personalizationSetting">Information and preferences for your AI</label>
+<textarea id="personalizationSetting" placeholder="Tell RS GERA AI about your interests, goals, preferred explanation style, or other useful preferences..." onchange="saveSettings()"></textarea>
+
+<h3>Chat Control</h3>
+<label for="retentionSetting">Automatically clear saved chats and charts</label>
+<select id="retentionSetting" onchange="saveSettings()">
+<option value="24">Every 24 hours</option>
+<option value="48">Every 48 hours</option>
+<option value="168">Every week</option>
+<option value="720">Every month</option>
+<option value="8760">Every year</option>
+<option value="never">Never automatically</option>
+</select>
+<p>Cleanup applies to saved chat and chart history on this device.</p>
+
+<h3>About RS GERA AI</h3>
+<p id="settingsAbout"></p>
+
+<button class="action" type="button" onclick="saveSettings()">Save Settings</button>
+<div id="settingsStatus" class="status"></div>
+</section>
 </main>
 <div id="messageActionBackdrop" onclick="closeMessageActions()"></div>
 <div id="messageActionMenu" role="menu" aria-label="Message actions">
@@ -196,6 +271,7 @@ footer{text-align:center;color:#64748b;padding:20px;font-size:12px}
   <button type="button" onclick="drawerNavigate('chat')">⌂ Home</button>
   <button type="button" onclick="drawerNavigate('image')">▧ Images</button>
   <button type="button" onclick="drawerNavigate('info')">More / Info</button>
+  <button type="button" onclick="openSettings()">⚙ Settings</button>
 
   <div class="drawerSection">Chats</div>
   <input id="chatSearch" type="search" placeholder="Search chats..." oninput="renderChatHistory()">
@@ -836,6 +912,74 @@ function toggleVoiceRecording(){
 
  startCloudflareRecording(button);
 }
+const SETTINGS_KEY='rsGeraSettings';
+const DEFAULT_SETTINGS={appearance:'dark',personality:'balanced',language:'English',personalization:'',retention:'168'};
+
+function getSettings(){
+ try{return {...DEFAULT_SETTINGS,...JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')};}
+ catch(e){return {...DEFAULT_SETTINGS};}
+}
+
+function applySettings(){
+ const settings=getSettings();
+ document.body.classList.toggle('light-theme',settings.appearance==='light');
+ ['appearance','personality','language','retention'].forEach(key=>{
+  const el=document.getElementById(key+'Setting');
+  if(el)el.value=settings[key];
+ });
+ const personal=document.getElementById('personalizationSetting');
+ if(personal)personal.value=settings.personalization;
+}
+
+function saveSettings(){
+ const settings={
+  appearance:document.getElementById('appearanceSetting').value,
+  personality:document.getElementById('personalitySetting').value,
+  language:document.getElementById('languageSetting').value,
+  personalization:document.getElementById('personalizationSetting').value.slice(0,2000),
+  retention:document.getElementById('retentionSetting').value
+ };
+ localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));
+ applySettings();
+ cleanupSavedHistory();
+ renderChatHistory();
+ const status=document.getElementById('settingsStatus');
+ if(status)status.textContent='Settings saved ✓';
+}
+
+const SAVED_MESSAGES_KEY='rsGeraSavedMessages';
+
+function cleanupSavedHistory(){
+ const retention=getSettings().retention;
+ if(retention==='never')return;
+ const hours=Number(retention);
+ if(!Number.isFinite(hours)||hours<=0)return;
+ const cutoff=Date.now()-hours*60*60*1000;
+
+ chatSessions=chatSessions.filter(session=>{
+  const updated=Number(session.updated)||0;
+  return updated>=cutoff;
+ });
+ saveChatSessions();
+
+ try{
+  const saved=JSON.parse(localStorage.getItem(SAVED_MESSAGES_KEY)||'[]');
+  const kept=saved.filter(item=>{
+   const time=Date.parse(item.time||'');
+   return Number.isFinite(time)&&time>=cutoff;
+  });
+  localStorage.setItem(SAVED_MESSAGES_KEY,JSON.stringify(kept));
+ }catch(e){
+  console.error('Saved message cleanup failed:',e);
+ }
+}
+
+function openSettings(){
+ closeDrawer();
+ applySettings();
+ showPanel('settings',null);
+}
+
 const CHAT_STORAGE_KEY='rsGeraChatSessions';
 let chatSessions=[];
 let currentSessionId=null;
@@ -1049,6 +1193,8 @@ try{
  const stored=JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY)||'[]');
  if(Array.isArray(stored))chatSessions=stored;
 }catch(e){chatSessions=[];}
+cleanupSavedHistory();
+applySettings();
 renderChatHistory();
 
 </script>
